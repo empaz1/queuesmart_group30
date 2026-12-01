@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS QueueEntry (
     user_id TEXT NOT NULL,
     position INTEGER NOT NULL CHECK (position > 0),
     join_time TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    served_time TEXT,
     status TEXT NOT NULL DEFAULT 'waiting'
         CHECK (status IN ('waiting', 'served', 'canceled')),
     FOREIGN KEY (queue_id) REFERENCES Queue(queue_id),
