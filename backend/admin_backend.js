@@ -70,6 +70,7 @@ router.post('/queues/call-next',verifyAdmin,(req, res) => {
         const updateSql = `
             UPDATE QueueEntry
             SET status = CASE WHEN entry_id = ? THEN 'served' ELSE status END,
+                served_time = CASE WHEN entry_id = ? THEN CURRENT_TIMESTAMP ELSE served_time END,
                 position = CASE WHEN entry_id != ? AND position > ? THEN position - 1 ELSE position END
             WHERE queue_id = ? AND status = 'waiting' AND (entry_id = ? OR position > ?)`;
 
