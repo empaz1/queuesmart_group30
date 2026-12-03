@@ -1,4 +1,3 @@
-
 var emptyState = document.getElementById("empty-state");
 var statusCard = document.getElementById("status-card");
 var serviceName = document.getElementById("service-name");
@@ -31,6 +30,11 @@ function render(data, status) {
   serviceName.textContent = data.service;
   positionText.textContent = data.position > 0 ? "#" + data.position : "-";
   waitText.textContent = data.waitTime + " minutes";
+
+  // Show when historical wait times are used
+  if (data.estimateSource === "historical") {
+    waitText.textContent += " (based on history)";
+  }
 
   badge.textContent = status;
   badge.className = "badge";
@@ -140,3 +144,5 @@ if (saved === null) {
   loadStatus();
   timer = setInterval(loadStatus, 3000);
 }
+
+

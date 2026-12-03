@@ -201,6 +201,10 @@ router.post("/:serviceId/serve", function(req, res){
                     WHEN entry_id = ? THEN 'served'
                     ELSE status
                 END,
+                served_time = CASE
+                    WHEN entry_id = ? THEN CURRENT_TIMESTAMP
+                    ELSE served_time
+                END,
                 position = CASE
                     WHEN entry_id != ? AND position > ? 
                     THEN position - 1
@@ -208,7 +212,7 @@ router.post("/:serviceId/serve", function(req, res){
                 END
                 WHERE queue_id = ? AND status = 'waiting' AND (entry_id = ? OR position > ?)`;
             
-            db.run(sql, [user.entry_id, user.entry_id, user.position, queue.queue_id, user.entry_id, user.position], function(err){
+            db.run(sql, [user.entry_id, user.entry_id, user.entry_id, user.position, queue.queue_id, user.entry_id, user.position], function(err){
                 if (err){
                     return res.status(500).json({error: "Unable to serve user"});
                 }

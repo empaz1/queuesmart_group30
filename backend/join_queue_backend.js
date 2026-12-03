@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('./db');
+const { getSmartWaitTime } = require('./smart_wait_time');
 
 const {
     findOpenQueue,
@@ -21,8 +22,15 @@ function validId(value) {
 }
 
 function validUserId(value) {
-    if (typeof value === 'string' && /^u[1-9]\d*$/.test(value)) {
-        return value;
+    if (typeof value === 'string') {
+        if (/^u[1-9]\d*$/.test(value)) {
+            return value;
+        }
+
+        // Accept UUIDs from the login system
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) {
+            return value;
+        }
     }
 
     const id = validId(value);
@@ -42,6 +50,74 @@ function getStatus(position, served) {
     }
     return "Waiting";
 }
+
+// Get smart wait time or use default
+function getEstimate(serviceId, position, duration, callback) {
+    getSmartWaitTime(serviceId, position, duration, function(err, result) {
+        if (err) {
+            return callback({
+                waitTime: getWaitTime(position, duration),
+                estimateSource: "default"
+            });
+        }
+
+        return callback(result);
+    });
+}
+
+
+// Get estimated wait time before joining
+router.get('/:serviceId/estimate', function(req, res) {
+    const serviceId = validId(req.params.serviceId);
+
+    if (!serviceId) {
+        return res.status(400).json({ error: "Invalid ID" });
+    }
+
+    db.get(
+        'SELECT * FROM Service WHERE service_id = ?',
+        [serviceId],
+        function(err, service) {
+            if (err) {
+                return res.status(500).json({ error: "Database error" });
+            }
+            if (!service) {
+                return res.status(404).json({ error: "Service not found" });
+            }
+
+            findOpenQueue(serviceId, function(err, queue) {
+                if (err) {
+                    return res.status(500).json({ error: "Database error" });
+                }
+                if (!queue) {
+                    return res.status(404).json({ error: "Queue not found" });
+                }
+
+                db.get(
+                    "SELECT COUNT(*) AS waiting FROM QueueEntry WHERE queue_id = ? AND status = 'waiting'",
+                    [queue.queue_id],
+                    function(err, result) {
+                        if (err) {
+                            return res.status(500).json({ error: "Database error" });
+                        }
+
+                        const position = result.waiting + 1;
+
+                        getEstimate(serviceId, position, service.expected_duration, function(estimate) {
+                            return res.status(200).json({
+                                service: service.service_name,
+                                waiting: result.waiting,
+                                waitTime: estimate.waitTime,
+                                estimateSource: estimate.estimateSource
+                            });
+                        });
+                    }
+                );
+            });
+        }
+    );
+});
+
 
 // Join queue
 router.post('/', function(req, res) {
@@ -119,12 +195,15 @@ router.post('/', function(req, res) {
                                             return res.status(500).json({ error: "Database error" });
                                         }
 
-                                        return res.status(201).json({
-                                            message: "Successfully joined!",
-                                            service: service.service_name,
-                                            position: position,
-                                            waitTime: getWaitTime(position, service.expected_duration),
-                                            status: getStatus(position, false)
+                                        getEstimate(serviceId, position, service.expected_duration, function(estimate) {
+                                            return res.status(201).json({
+                                                message: "Successfully joined!",
+                                                service: service.service_name,
+                                                position: position,
+                                                waitTime: estimate.waitTime,
+                                                estimateSource: estimate.estimateSource,
+                                                status: getStatus(position, false)
+                                            });
                                         });
                                     });
                                 });
@@ -158,6 +237,7 @@ router.delete('/:serviceId/users/:userId', function(req, res) {
             if (err) {
                 return res.status(500).json({ error: "Database error" });
             }
+
             if (!entry || entry.status !== 'waiting') {
                 return res.status(404).json({ error: "User is not in this queue" });
             }
@@ -222,11 +302,14 @@ router.get('/:serviceId/users/:userId/status', function(req, res) {
 
                         const position = result.position;
 
-                        return res.status(200).json({
-                            service: service.service_name,
-                            position: position,
-                            waitTime: getWaitTime(position, service.expected_duration),
-                            status: getStatus(position, false)
+                        getEstimate(serviceId, position, service.expected_duration, function(estimate) {
+                            return res.status(200).json({
+                                service: service.service_name,
+                                position: position,
+                                waitTime: estimate.waitTime,
+                                estimateSource: estimate.estimateSource,
+                                status: getStatus(position, false)
+                            });
                         });
                     });
                 });
@@ -236,3 +319,4 @@ router.get('/:serviceId/users/:userId/status', function(req, res) {
 });
 
 module.exports = router;
+

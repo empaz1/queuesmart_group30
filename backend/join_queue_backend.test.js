@@ -233,3 +233,223 @@ test('new user gets correct position after someone in the middle leaves', async 
     expect(statusRes.body.waitTime).toBe(16);
 });
 
+// Add historical wait time for testing
+function addHistory(queueId, userId, minutes) {
+    return new Promise(function(resolve, reject) {
+        db.run(
+            `INSERT INTO QueueEntry
+            (queue_id, user_id, position, join_time, served_time, status)
+            VALUES (?, ?, 1, '2026-01-01 10:00:00',
+            datetime('2026-01-01 10:00:00', ?), 'served')`,
+            [queueId, userId, '+' + minutes + ' minutes'],
+            function(err) {
+                if (err) reject(err);
+                else resolve();
+            }
+        );
+    });
+}
+
+async function addTestHistory(queueId) {
+    await addHistory(queueId, '1', 10);
+    await addHistory(queueId, '2', 20);
+    await addHistory(queueId, '3', 30);
+}
+
+// Smart wait time tests
+
+test('empty queue has zero estimated wait time', async function() {
+    await addTestHistory(2);
+
+    const res = await request(app)
+        .get('/api/join-queue/2/estimate');
+
+    expect(res.status).toBe(200);
+    expect(res.body.waiting).toBe(0);
+    expect(res.body.waitTime).toBe(0);
+    expect(res.body.estimateSource).toBe('queue-position');
+});
+
+test('default estimate is used when there is no history', async function() {
+    await request(app)
+        .post('/api/join-queue')
+        .send({ userId: 1, name: 'User 1', serviceId: 2 });
+
+    const res = await request(app)
+        .get('/api/join-queue/2/estimate');
+
+    expect(res.status).toBe(200);
+    expect(res.body.waiting).toBe(1);
+    expect(res.body.waitTime).toBe(8);
+    expect(res.body.estimateSource).toBe('default');
+});
+
+test('default estimate is used when there is not enough history', async function() {
+    await addHistory(2, '1', 10);
+    await addHistory(2, '2', 20);
+
+    await request(app)
+        .post('/api/join-queue')
+        .send({ userId: 3, name: 'User 3', serviceId: 2 });
+
+    const res = await request(app)
+        .get('/api/join-queue/2/estimate');
+
+    expect(res.status).toBe(200);
+    expect(res.body.waitTime).toBe(8);
+    expect(res.body.estimateSource).toBe('default');
+});
+
+test('smart estimate is available before joining', async function() {
+    await addTestHistory(2);
+
+    await request(app)
+        .post('/api/join-queue')
+        .send({ userId: 1, name: 'User 1', serviceId: 2 });
+
+    await request(app)
+        .post('/api/join-queue')
+        .send({ userId: 2, name: 'User 2', serviceId: 2 });
+
+    const res = await request(app)
+        .get('/api/join-queue/2/estimate');
+
+    expect(res.status).toBe(200);
+    expect(res.body.waiting).toBe(2);
+    expect(res.body.waitTime).toBe(17);
+    expect(res.body.estimateSource).toBe('historical');
+});
+
+test('smart estimate is used when joining a queue', async function() {
+    await addTestHistory(2);
+
+    await request(app)
+        .post('/api/join-queue')
+        .send({ userId: 1, name: 'User 1', serviceId: 2 });
+
+    const res = await request(app)
+        .post('/api/join-queue')
+        .send({ userId: 2, name: 'User 2', serviceId: 2 });
+
+    expect(res.status).toBe(201);
+    expect(res.body.position).toBe(2);
+    expect(res.body.waitTime).toBe(12);
+    expect(res.body.estimateSource).toBe('historical');
+});
+
+test('queue status uses historical wait times', async function() {
+    await addTestHistory(2);
+
+    await request(app)
+        .post('/api/join-queue')
+        .send({ userId: 1, name: 'User 1', serviceId: 2 });
+
+    await request(app)
+        .post('/api/join-queue')
+        .send({ userId: 2, name: 'User 2', serviceId: 2 });
+
+    const res = await request(app)
+        .get('/api/join-queue/2/users/2/status');
+
+    expect(res.status).toBe(200);
+    expect(res.body.position).toBe(2);
+    expect(res.body.waitTime).toBe(12);
+    expect(res.body.estimateSource).toBe('historical');
+});
+
+test('history from another service is not used', async function() {
+    await addTestHistory(3);
+
+    await request(app)
+        .post('/api/join-queue')
+        .send({ userId: 1, name: 'User 1', serviceId: 2 });
+
+    const res = await request(app)
+        .get('/api/join-queue/2/estimate');
+
+    expect(res.status).toBe(200);
+    expect(res.body.waitTime).toBe(8);
+    expect(res.body.estimateSource).toBe('default');
+});
+
+test('invalid or missing historical timestamps are ignored', async function() {
+    await addHistory(2, '1', 20);
+
+    await new Promise(function(resolve, reject) {
+        const sql = `
+            INSERT INTO QueueEntry
+            (queue_id, user_id, position, join_time, served_time, status)
+            VALUES
+            (2, '2', 1, '2026-01-01 10:00:00', NULL, 'served'),
+            (2, '3', 1, '2026-01-01 10:00:00',
+            '2026-01-01 09:00:00', 'served')
+        `;
+
+        db.run(sql, function(err) {
+            if (err) reject(err);
+            else resolve();
+        });
+    });
+
+    await request(app)
+        .post('/api/join-queue')
+        .send({ userId: 4, name: 'User 4', serviceId: 2 });
+
+    const res = await request(app)
+        .get('/api/join-queue/2/estimate');
+
+    expect(res.status).toBe(200);
+    expect(res.body.waitTime).toBe(8);
+    expect(res.body.estimateSource).toBe('default');
+});
+
+test('estimate rejects invalid service ID', async function() {
+    const res = await request(app)
+        .get('/api/join-queue/-1/estimate');
+
+    expect(res.status).toBe(400);
+});
+
+test('estimate rejects nonexistent service', async function() {
+    const res = await request(app)
+        .get('/api/join-queue/999/estimate');
+
+    expect(res.status).toBe(404);
+});
+
+
+test('user with UUID can join, check status and leave queue', async function() {
+    const userId = '12345678-1234-4123-8123-123456789abc';
+
+    await new Promise(function(resolve, reject) {
+        db.run(
+            `INSERT INTO UserCredentials
+            (user_id, email, password_hash, role)
+            VALUES (?, ?, ?, ?)`,
+            [userId, 'uuid@test.com', 'test', 'User'],
+            function(err) {
+                if (err) reject(err);
+                else resolve();
+            }
+        );
+    });
+
+    const joinRes = await request(app)
+        .post('/api/join-queue')
+        .send({ userId: userId, name: 'UUID User', serviceId: 2 });
+
+    expect(joinRes.status).toBe(201);
+    expect(joinRes.body.position).toBe(1);
+
+    const statusRes = await request(app)
+        .get('/api/join-queue/2/users/' + userId + '/status');
+
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.body.position).toBe(1);
+
+    const leaveRes = await request(app)
+        .delete('/api/join-queue/2/users/' + userId);
+
+    expect(leaveRes.status).toBe(200);
+});
+
