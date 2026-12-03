@@ -266,3 +266,36 @@ test("PUT rejects nonexistent queue", async function() {
     expect(response.status).toBe(404);
     expect(response.body.error).toBe("Queue not found");
 });
+
+test("POST records served time when a user is served", async function() {
+    const response = await request(app)
+        .post("/api/queues/1/serve");
+
+    expect(response.status).toBe(200);
+
+    const getRes = await new Promise((resolve, reject) => {
+        db.all(
+            `SELECT user_id, status, join_time, served_time
+             FROM QueueEntry
+             WHERE queue_id = 1
+             ORDER BY user_id`,
+            [],
+            function(err, rows) {
+                if (err) reject(err);
+                else resolve(rows);
+            }
+        );
+    });
+
+    expect(getRes[0].user_id).toBe("u1");
+    expect(getRes[0].status).toBe("served");
+    expect(getRes[0].served_time).not.toBeNull();
+    expect(getRes[0].served_time >= getRes[0].join_time).toBe(true);
+
+    expect(getRes[1].status).toBe("waiting");
+    expect(getRes[1].served_time).toBeNull();
+
+    expect(getRes[2].status).toBe("waiting");
+    expect(getRes[2].served_time).toBeNull();
+});
+

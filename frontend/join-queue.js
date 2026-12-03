@@ -1,4 +1,3 @@
-
 var listDiv = document.getElementById("service-list");
 var waitText = document.getElementById("wait-time");
 var joinBtn = document.getElementById("join-btn");
@@ -8,15 +7,12 @@ var message = document.getElementById("message");
 var userName = "Guest";
 var services = [];
 var queues = [];
+var estimates = {};
 var selected = null;
+var joining = false;
 
 function getUserId() {
-  var id = localStorage.getItem("userId");
-  if (id === null) {
-    id = Math.floor(Math.random() * 90000) + 100;
-    localStorage.setItem("userId", id);
-  }
-  return id.startsWith("u") ? id : Number(id);
+  return localStorage.getItem("userId");
 }
 
 function getWaiting(serviceId) {
@@ -27,7 +23,42 @@ function getWaiting(serviceId) {
 }
 
 function getWait(service) {
+  if (estimates[service.id]) {
+    return estimates[service.id].waitTime;
+  }
   return getWaiting(service.id) * service.duration;
+}
+
+// Format wait time
+function formatWait(waitTime, source) {
+  var text = waitTime + " minutes";
+
+  if (source === "historical") {
+    text += " (based on history)";
+  }
+
+  return text;
+}
+
+// Get smart estimates for services
+function loadEstimates() {
+  estimates = {};
+
+  return Promise.all(services.map(function (s) {
+    return fetch("/api/join-queue/" + s.id + "/estimate")
+      .then(function (res) {
+        if (!res.ok) {
+          throw new Error("Could not load estimate");
+        }
+        return res.json();
+      })
+      .then(function (data) {
+        estimates[s.id] = data;
+      })
+      .catch(function () {
+        estimates[s.id] = null;
+      });
+  }));
 }
 
 // refresh queue information
@@ -41,10 +72,21 @@ function refreshQueues() {
     })
     .then(function (data) {
       queues = data;
+      return loadEstimates();
+    })
+    .then(function () {
       showServices();
 
       if (selected !== null) {
         highlight(selected.id);
+
+        if (getSavedQueue() === null && !joining) {
+          var estimate = estimates[selected.id];
+          waitText.textContent = formatWait(
+            getWait(selected),
+            estimate ? estimate.estimateSource : "default"
+          );
+        }
       }
     });
 }
@@ -53,11 +95,21 @@ function showServices() {
   listDiv.innerHTML = "";
   services.forEach(function (s) {
     var card = document.createElement("div");
+    var estimate = estimates[s.id];
+    var waiting = estimate ? estimate.waiting : getWaiting(s.id);
+
     card.className = "service";
     card.setAttribute("data-id", s.id);
     card.innerHTML = "<h3>" + s.name + "</h3>" +
-      "<p>" + getWaiting(s.id) + " people waiting</p>" +
+      "<p>" + waiting + " people waiting</p>" +
       "<p>About " + getWait(s) + " min</p>";
+
+    if (estimate && estimate.estimateSource === "historical") {
+      var note = document.createElement("p");
+      note.textContent = "Based on past wait times";
+      card.appendChild(note);
+    }
+
     card.addEventListener("click", function () {
       selectService(s);
     });
@@ -66,12 +118,24 @@ function showServices() {
 }
 
 function selectService(service) {
+  if (joining) {
+    return;
+  }
+
   if (getSavedQueue() !== null) {
     message.textContent = "Leave your current queue before picking another service.";
     return;
   }
+
   selected = service;
-  waitText.textContent = getWait(service) + " minutes";
+
+  var estimate = estimates[service.id];
+
+  waitText.textContent = formatWait(
+    getWait(service),
+    estimate ? estimate.estimateSource : "default"
+  );
+
   message.textContent = "";
   highlight(service.id);
   updateButtons();
@@ -90,7 +154,7 @@ function highlight(id) {
 
 function updateButtons() {
   var inQueue = getSavedQueue() !== null;
-  joinBtn.disabled = inQueue || selected === null;
+  joinBtn.disabled = joining || inQueue || selected === null;
   leaveBtn.disabled = !inQueue;
 }
 
@@ -100,6 +164,12 @@ joinBtn.addEventListener("click", function () {
     return;
   }
 
+  if (!getUserId()) {
+    message.textContent = "Please log in before joining a queue.";
+    return;
+  }
+
+  joining = true;
   joinBtn.disabled = true;
 
   fetch("/api/join-queue", {
@@ -123,7 +193,12 @@ joinBtn.addEventListener("click", function () {
       }
 
       saveQueue({ serviceId: selected.id, userId: getUserId() });
-      waitText.textContent = result.data.waitTime + " minutes";
+
+      waitText.textContent = formatWait(
+        result.data.waitTime,
+        result.data.estimateSource
+      );
+
       message.textContent = result.data.message + " Your position is #" + result.data.position + ".";
 
       refreshQueues().catch(function () {
@@ -134,6 +209,7 @@ joinBtn.addEventListener("click", function () {
       message.textContent = "Could not reach the server.";
     })
     .finally(function () {
+      joining = false;
       updateButtons();
     });
 });
@@ -191,6 +267,9 @@ Promise.all([
   .then(function (results) {
     services = results[0];
     queues = results[1];
+    return loadEstimates();
+  })
+  .then(function () {
     showServices();
 
     var saved = getSavedQueue();
@@ -209,7 +288,10 @@ Promise.all([
           })
           .then(function (data) {
             if (!data.error && data.position > 0) {
-              waitText.textContent = data.waitTime + " minutes";
+              waitText.textContent = formatWait(
+                data.waitTime,
+                data.estimateSource
+              );
             } else {
               clearQueue();
               selected = null;
