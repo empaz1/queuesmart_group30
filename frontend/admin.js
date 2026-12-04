@@ -9,15 +9,18 @@ const students = [
   ["Student 7", "student7@example.com", services[1], "Scholarship status", 1, 26],
   ["Student 8", "student8@example.com", services[2], "Account access", 1, 8],
   ["Student 9", "student9@example.com", services[2], "Laptop support", 1, 16],
+
 ].map(([name, email, service, appointment, party, wait], index) => ({
   id: index + 1, name, email, service, appointment, party, wait,
   phone: "123-456-7890", checkIn: `${9}:${String(index * 6 + 5).padStart(2, "0")} AM`,
 }));
+
 const queues = Object.fromEntries(services.map((name, index) => [name, {
   open: true, paused: false, serving: null, completed: 0,
   priority: index === 0 ? "High" : "Normal", duration: [45, 30, 20][index],
   waiting: students.filter((person) => person.service === name),
 }]));
+
 const $ = (selector) => document.querySelector(selector);
 let service = services[0], editing = null, cancelling = null;
 
@@ -140,7 +143,7 @@ function render() {
 }
 
 function showPage(page) {
-  ["dashboard", "queues"].forEach((name) => {
+  ["dashboard", "queues", "reports"].forEach((name) => {
     $(`#page-${name}`).classList.toggle("hide", name !== page);
     const button = $(`#nav-${name === "dashboard" ? "dash" : name}`);
     button.classList.toggle("active", name === page);
@@ -152,12 +155,30 @@ function showPage(page) {
   });
 }
 
+function getReportQueryParams(){
+  const params = new URLSearchParams();
+  const startDate = $("#report-start-date").value;
+  const endDate = $("#report-end-date").value;
+  const serviceId = $("#report-service-id").value;
+  if (startDate) params.set("startDate", startDate);
+  if (endDate) params.set("endDate", endDate);
+  if (serviceId) params.set("serviceId", serviceId);
+
+  return params;
+}
+
+function getReportHeaders() {
+  const adminId = ($("#report-admin-id")?.value || "").trim();
+  return adminId ? { "x-user-id": adminId } : {};
+}
+
 $(".nav-menu").addEventListener("click", (event) => {
   const button = event.target.closest("[data-page]");
   if (button) showPage(button.dataset.page);
 });
 
 $("#back-to-services").addEventListener("click", () => showPage("dashboard"));
+$("#back-to-dash-from-reports").addEventListener("click", () => showPage("dashboard"));
 $("#service-select").addEventListener("change", (event) => {
   service = event.target.value;
   renderQueue();
@@ -243,6 +264,112 @@ $("#admin-queue-list").addEventListener("click", (event) => {
   service = card.dataset.service;
   render();
   showPage("queues");
+});
+
+$("#generate-report-btn").addEventListener("click", async () => {
+  const msgEl = $("#report-message");
+  const params = getReportQueryParams();
+  const url = "/api/admin/reports" + (params.toString() ? `?${params.toString()}` : "");
+
+  try {
+    const res = await fetch(url, { headers: getReportHeaders() });
+    const data = await res.json();
+    if (!res.ok) {
+      if (msgEl) msgEl.textContent = data.error || `Failed to load report (${res.status}).`;
+      return;
+    }
+
+if (msgEl) msgEl.textContent = `Report generated at ${data.generatedAt}`;
+    $("#rep-total-entries").textContent = data.summary?.totalEntries ?? 0;
+    $("#rep-total-served").textContent = data.summary?.totalServed ?? 0;
+    $("#rep-total-waiting").textContent = data.summary?.totalWaiting ?? 0;
+    $("#rep-total-canceled").textContent = data.summary?.totalCanceled ?? 0;
+    $("#rep-avg-wait").textContent = data.summary?.averageWaitTimeMinutes ?? 0;
+
+    const serviceBody = $("#report-service-body");
+    serviceBody.replaceChildren();
+    if (!data.serviceActivity || data.serviceActivity.length === 0) {
+      const emptyCell = cell("Service", "No service activity for selected filters.");
+      emptyCell.colSpan = 7;
+      emptyCell.className = "empty-queue";
+      const tr = document.createElement("tr");
+      tr.append(emptyCell);
+      serviceBody.append(tr);
+    } else {
+      data.serviceActivity.forEach((s) => {
+        const tr = document.createElement("tr");
+        tr.append(
+          cell("Service", s.serviceName),
+          cell("Queues", s.totalQueues),
+          cell("Participants", s.totalParticipants),
+          cell("Served", s.usersServed),
+          cell("Waiting", s.usersWaiting),
+          cell("Canceled", s.usersCanceled),
+          cell("Avg wait (min)", s.averageWaitTimeMinutes)
+        );
+        serviceBody.append(tr);
+      });
+    }
+
+    const historyBody = $("#report-history-body");
+    historyBody.replaceChildren();
+    if (!data.userHistory || data.userHistory.length === 0) {
+      const emptyCell = cell("History", "No participation history for selected filters.");
+      emptyCell.colSpan = 8;
+      emptyCell.className = "empty-queue";
+      const tr = document.createElement("tr");
+      tr.append(emptyCell);
+      historyBody.append(tr);
+    } else {
+      data.userHistory.forEach((h) => {
+        const tr = document.createElement("tr");
+        tr.append(
+          cell("Entry", h.entryId),
+          cell("User ID", h.userId),
+          cell("Full name", h.fullName),
+          cell("Service", h.serviceName),
+          cell("Status", h.participationStatus),
+          cell("Join time", h.joinTime || ""),
+          cell("Served time", h.servedTime || ""),
+          cell("Wait (min)", h.waitTimeMinutes ?? "")
+        );
+        historyBody.append(tr);
+      });
+    }
+  } catch (err) {
+    if (msgEl) msgEl.textContent = `Network error loading report: ${err.message}`;
+  }
+});
+
+$("#export-csv-btn")?.addEventListener("click", async () => {
+  const msgEl = $("#report-message");
+  const params = getReportQueryParams();
+  params.set("format", "csv");
+
+  try {
+    const res = await fetch(`/api/admin/reports?${params.toString()}`, {
+      headers: getReportHeaders()
+    });
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      if (msgEl) msgEl.textContent = errBody.error || `Failed to export CSV (${res.status}).`;
+      return;
+    }
+
+    const csvText = await res.text();
+    const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "queuesmart-report.csv";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    if (msgEl) msgEl.textContent = "Downloaded queuesmart-report.csv";
+  } catch (err) {
+    if (msgEl) msgEl.textContent = `Network error exporting CSV: ${err.message}`;
+  }
 });
 
 render();

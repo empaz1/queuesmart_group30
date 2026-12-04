@@ -61,4 +61,17 @@ describe("User Handling, verifyAdmin Tests", () => {
         expect(next).toHaveBeenCalled();
         expect(req.user).toEqual(adminUser);
     });
+
+    test("returns 500 when there is a database error", () => {
+        req.headers["x-user-id"] = "error-user-uuid";
+
+        db.get.mockImplementation((query, params, callback) => {
+             callback(new Error("Database connection failed"), null);
+        });
+
+        verifyAdmin(req, res, next);
+        expect(res.status).toHaveBeenCalledWith(500);
+        expect(res.json).toHaveBeenCalledWith({ error: "Database error during admin verification." });
+        expect(next).not.toHaveBeenCalled();
+    });
 });
