@@ -118,4 +118,20 @@ describe("Admin Reporting API (GET /api/admin/reports)", () => {
         const res3 = await request(app).get("/api/admin/reports?serviceId=abc").set("x-user-id", "admin1");
         expect(res3.statusCode).toBe(400);
     });
+
+    test("exports report as CSV with headers and data for Admin", async () => {
+        const res = await request(app)
+            .get("/api/admin/reports?format=csv&serviceId=1")
+            .set("x-user-id", "admin1");
+
+        expect(res.statusCode).toBe(200);
+        expect(res.headers["content-type"]).toContain("text/csv");
+        expect(res.headers["content-disposition"]).toContain("queuesmart-report.csv");
+        expect(res.text).toContain("SUMMARY");
+        expect(res.text).toContain("SERVICE ACTIVITY");
+        expect(res.text).toContain("USER PARTICIPATION HISTORY");
+        expect(res.text).toContain("Academic Advising");
+        expect(res.text).toContain("Alice Smith");
+    });
+
 });

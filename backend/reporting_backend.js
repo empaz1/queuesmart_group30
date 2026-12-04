@@ -6,9 +6,83 @@ const {
     getServiceActivity,
     getUserParticipationHistory
 } = require("./reporting_db");
+const { createObjectCsvStringifier } = require("csv-writer");
 
 // GET /api/admin/reports
 // Returns a comprehensive report including summary, service activity, and user participation history
+
+function formatReportAsCsv(report) {
+    const summaryCsv = createObjectCsvStringifier({
+        header: [
+            { id: "totalEntries", title: "totalEntries" },
+            { id: "totalServed", title: "totalServed" },
+            { id: "totalWaiting", title: "totalWaiting" },
+            { id: "totalCanceled", title: "totalCanceled" },
+            { id: "averageWaitTimeMinutes", title: "averageWaitTimeMinutes" }
+        ]
+    });
+
+    const serviceCsv = createObjectCsvStringifier({
+        header: [
+            { id: "serviceId", title: "serviceId" },
+            { id: "serviceName", title: "serviceName" },
+            { id: "totalQueues", title: "totalQueues" },
+            { id: "totalParticipants", title: "totalParticipants" },
+            { id: "usersServed", title: "usersServed" },
+            { id: "usersWaiting", title: "usersWaiting" },
+            { id: "usersCanceled", title: "usersCanceled" },
+            { id: "averageWaitTimeMinutes", title: "averageWaitTimeMinutes" }
+        ]
+    });
+
+    const historyCsv = createObjectCsvStringifier({
+        header: [
+            { id: "entryId", title: "entryId" },
+            { id: "userId", title: "userId" },
+            { id: "fullName", title: "fullName" },
+            { id: "email", title: "email" },
+            { id: "serviceName", title: "serviceName" },
+            { id: "queueId", title: "queueId" },
+            { id: "position", title: "position" },
+            { id: "participationStatus", title: "participationStatus" },
+            { id: "joinTime", title: "joinTime" },
+            { id: "servedTime", title: "servedTime" },
+            { id: "waitTimeMinutes", title: "waitTimeMinutes" }
+        ]
+    });
+
+    const s = report.summary || {};
+    const summaryBlock =
+        "SUMMARY\n" +
+        summaryCsv.getHeaderString() +
+        summaryCsv.stringifyRecords([{
+            totalEntries: s.totalEntries ?? 0,
+            totalServed: s.totalServed ?? 0,
+            totalWaiting: s.totalWaiting ?? 0,
+            totalCanceled: s.totalCanceled ?? 0,
+            averageWaitTimeMinutes: s.averageWaitTimeMinutes ?? 0
+        }]);
+
+    const serviceRows = report.serviceActivity || [];
+    const serviceBlock =
+        "SERVICE ACTIVITY\n" +
+        serviceCsv.getHeaderString() +
+        (serviceRows.length ? serviceCsv.stringifyRecords(serviceRows) : "");
+
+    const historyRows = (report.userHistory || []).map((row) => ({
+        ...row,
+        servedTime: row.servedTime || "",
+        waitTimeMinutes: row.waitTimeMinutes ?? ""
+    }));
+    const historyBlock =
+        "USER PARTICIPATION HISTORY\n" +
+        historyCsv.getHeaderString() +
+        (historyRows.length ? historyCsv.stringifyRecords(historyRows) : "");
+
+    return [summaryBlock, serviceBlock, historyBlock].join("\n");
+
+}
+
 router.get("/", verifyAdmin, (req, res) => {
     const { startDate, endDate, serviceId } = req.query;
 
@@ -49,8 +123,24 @@ router.get("/", verifyAdmin, (req, res) => {
                 if (err) {
                     console.error("User History Error:", err.message);
                     return res.status(500).json({ error: "Database error fetching user queue history.", details: err.message });
+                
                 }
+                
+                const payload = {
+                    generatedAt: new Date().toISOString(),
+                    filters,
+                    summary,
+                    serviceActivity,
+                    userHistory
+                };
 
+                if (req.query.format === "csv") {
+                    const csvOutput = formatReportAsCsv(payload);
+                    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+                    res.setHeader("Content-Disposition", 'attachment; filename="queuesmart-report.csv"');
+                    return res.status(200).send(csvOutput);
+                }
+            
                 // Return the complete report as a JSON response
                 return res.status(200).json({
                     generatedAt: new Date().toISOString(),

@@ -1,6 +1,7 @@
 {
   "dependencies": {
-    "bcrypt": "^6.0.0"
+    "bcrypt": "^6.0.0",
+    "csv-writer": "^1.6.0"
   },
   "allowScripts": {
     "bcrypt@6.0.0": true
