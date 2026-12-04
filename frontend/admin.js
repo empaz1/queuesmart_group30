@@ -24,6 +24,12 @@ const queues = Object.fromEntries(services.map((name, index) => [name, {
 const $ = (selector) => document.querySelector(selector);
 let service = services[0], editing = null, cancelling = null;
 
+const currentUserId = localStorage.getItem("userId");
+const currentUserRole = localStorage.getItem("role");
+if (!currentUserId || currentUserRole !== "Administrator") {
+  window.location.href = "login_screen.html";
+}
+
 function cell(label, value) {
   const element = document.createElement("td");
   element.dataset.label = label;
@@ -371,5 +377,28 @@ $("#export-csv-btn")?.addEventListener("click", async () => {
     if (msgEl) msgEl.textContent = `Network error exporting CSV: ${err.message}`;
   }
 });
+if ($("#report-admin-id") && !$("#report-admin-id").value && currentUserId) {
+  $("#report-admin-id").value = currentUserId;
+}
+document.addEventListener("DOMContentLoaded", () => {
+  const userId = localStorage.getItem("userId");
+  const role = localStorage.getItem("role");
 
+  if (!userId || role !== "Administrator") {
+    window.location.href = "login_screen.html";
+    return;
+  }
+
+  const reportAdminInput = document.querySelector("#report-admin-id");
+  if (reportAdminInput && !reportAdminInput.value) {
+    reportAdminInput.value = userId;
+  }
+
+  document.querySelector("#logout-btn")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    localStorage.removeItem("userId");
+    localStorage.removeItem("role");
+    window.location.href = "login_screen.html";
+  });
+});
 render();

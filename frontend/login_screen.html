@@ -6,12 +6,17 @@
     <title>Sign in</title>
     <link rel="stylesheet" href="login_screen.css">
   </head>  
-<body>
+  <body>
     <main class="login-card">
         <section class="login-content" aria-labelledby="login-title">
             <div id="login-view">
+                <div id="role-badge" class="role-badge">
+                    <span id="role-pill" class ="role-pill">User Portal</span>
+                </div>
+
                 <h1 id="login-title">Welcome to QueueSmart</h1>
-                <p class="login-intro">Login or register to continue to your account.</p>
+                <p id="login-subtitle" class="login-intro">Login or register to continue to your account.</p>
+                
                 <form class="login-form" action="#" method="post">
                     <div class="login-field">
                         <label for="username">Email</label>
@@ -26,16 +31,10 @@
                 <p class="register-prompt"> Don't have an account?
                     <button class="view-switch" type="button" data-view="register">Register here</button>
                 </p>
-                <div id="role-badge" style="text-align: center; margin-bottom: 10px;">
-                <span id="role-pill" style="display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: #e8eef5; color: #1f3a5f;">
-                    Standard User Portal
-                 </span>
-            </div>
-
-            <p class="auth-switch" style="margin-top: 10px; font-size: 0.9rem; text-align: center; width: 100%;">
-            <span id="role-prompt">Admin?</span>
-            <a href="#" id="toggle-admin-login">Click here for Admin Login</a>
-            </p>
+                <p class="auth-switch">
+                    <span id="role-prompt">Admin?</span>
+                    <a href="#" id="toggle-admin-login">Click here for Admin Login</a>
+                </p>
             </div>
 
             <div id="register-view" hidden>
