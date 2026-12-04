@@ -1,5 +1,7 @@
 const request = require("supertest");
-const app = require("./app");
+const app = require("express")();
+app.use(require("express").json());
+app.use("/api/queues", require("./queues_backend"));
 const db = require("./db");
 const fs = require("fs");
 const path = require("path");
@@ -14,6 +16,7 @@ beforeEach(function(done) {
     db.exec(`
         DELETE FROM QueueEntry;
         DELETE FROM Queue;
+        DELETE FROM NotificationHistory;
         DELETE FROM UserProfile;
         DELETE FROM UserCredentials;
         DELETE FROM Service;
@@ -22,11 +25,6 @@ beforeEach(function(done) {
         (service_id, service_name, description, expected_duration, priority_level)
         VALUES
         (1,'Financial Aid', 'Financial help with upcoming semesters', 45, 3);
-
-        INSERT INTO Queue
-        (queue_id, service_id, status)
-        VALUES
-        (1, 1, 'open');
 
         INSERT INTO UserCredentials
         (user_id, email, password_hash, role)

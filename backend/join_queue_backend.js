@@ -7,15 +7,15 @@ const {
     findOpenQueue,
     addQueueEntry,
     findUserEntry,
-    getNextPosition,
     findQueueEntry,
     getQueuePosition,
-    leaveQueueEntry
+    finishQueueEntry
 } = require('./queue_entry_db');
 
 function validId(value) {
+    if (typeof value !== "string" && typeof value !== "number") return null;
     const id = Number(value);
-    if (!Number.isInteger(id) || id <= 0) {
+    if (!Number.isSafeInteger(id) || id <= 0) {
         return null;
     }
     return id;
@@ -107,6 +107,7 @@ router.get('/:serviceId/estimate', function(req, res) {
                             return res.status(200).json({
                                 service: service.service_name,
                                 waiting: result.waiting,
+                                acceptingArrivals: Boolean(queue.accepting_arrivals),
                                 waitTime: estimate.waitTime,
                                 estimateSource: estimate.estimateSource
                             });
@@ -163,48 +164,36 @@ router.post('/', function(req, res) {
                             return res.status(404).json({ error: "Queue not found" });
                         }
 
-                        findUserEntry(userId, function(err, entry) {
-                            if (err) {
-                                return res.status(500).json({ error: "Database error" });
-                            }
-
-                            if (entry) {
-                                const message = entry.queue_id === queue.queue_id
-                                    ? "User is already in this queue"
-                                    : "User is already in another queue";
-
-                                return res.status(400).json({ error: message });
-                            }
-
-                            getNextPosition(queue.queue_id, function(err, result) {
-                                if (err) {
-                                    return res.status(500).json({ error: "Database error" });
-                                }
-
-                                const storedPosition = result.position;
-
-                                getQueuePosition(queue.queue_id, storedPosition, function(err, count) {
-                                    if (err) {
-                                        return res.status(500).json({ error: "Database error" });
+                        if (!queue.accepting_arrivals) {
+                            return res.status(409).json({ error: "Queue is closed to arrivals" });
+                        }
+                        addQueueEntry(queue.queue_id, userId, function(err, inserted) {
+                            if (err) return res.status(500).json({ error: "Database error" });
+                            if (!inserted) {
+                                return findUserEntry(userId, function(err, entry) {
+                                    if (err) return res.status(500).json({ error: "Database error" });
+                                    if (!entry) return res.status(409).json({ error: "Queue changed. Try again." });
+                                    if (entry.status === 'in_service') {
+                                        return res.status(409).json({ error: "User is currently being served" });
                                     }
+                                    const message = entry.queue_id === queue.queue_id
+                                        ? "User is already in this queue"
+                                        : "User is already in another queue";
+                                    res.status(400).json({ error: message });
+                                });
+                            }
 
-                                    const position = count.position + 1;
-
-                                    addQueueEntry(queue.queue_id, userId, storedPosition, function(err) {
-                                        if (err) {
-                                            return res.status(500).json({ error: "Database error" });
-                                        }
-
-                                        getEstimate(serviceId, position, service.expected_duration, function(estimate) {
-                                            return res.status(201).json({
-                                                message: "Successfully joined!",
-                                                service: service.service_name,
-                                                position: position,
-                                                waitTime: estimate.waitTime,
-                                                estimateSource: estimate.estimateSource,
-                                                status: getStatus(position, false)
-                                            });
-                                        });
+                            getQueuePosition(queue.queue_id, inserted.position, inserted.entry_id, function(err, count) {
+                                if (err) return res.status(500).json({ error: "Database error" });
+                                const position = count.position;
+                                getEstimate(serviceId, position, service.expected_duration, function(estimate) {
+                                    res.status(201).json({
+                                        message: "Successfully joined!",
+                                        service: service.service_name,
+                                        position,
+                                        waitTime: estimate.waitTime,
+                                        estimateSource: estimate.estimateSource,
+                                        status: getStatus(position, false)
                                     });
                                 });
                             });
@@ -238,15 +227,19 @@ router.delete('/:serviceId/users/:userId', function(req, res) {
                 return res.status(500).json({ error: "Database error" });
             }
 
+            if (entry?.status === 'in_service') {
+                return res.status(409).json({ error: "User is currently being served" });
+            }
             if (!entry || entry.status !== 'waiting') {
                 return res.status(404).json({ error: "User is not in this queue" });
             }
 
-            leaveQueueEntry(queue.queue_id, userId, function(err) {
+            finishQueueEntry(entry.entry_id, 'canceled', function(err) {
                 if (err) {
                     return res.status(500).json({ error: "Database error" });
                 }
 
+                if (!this.changes) return res.status(409).json({ error: "Queue entry changed" });
                 return res.status(200).json({ message: "You left the queue." });
             });
         });
@@ -286,6 +279,16 @@ router.get('/:serviceId/users/:userId/status', function(req, res) {
                         return res.status(500).json({ error: "Database error" });
                     }
 
+                    if (entry?.status === 'in_service') {
+                        return res.json({
+                            service: service.service_name,
+                            position: 0,
+                            waitTime: 0,
+                            status: "Now Serving",
+                            serviceStartedAt: entry.service_started_at
+                        });
+                    }
+
                     if (!entry || entry.status !== 'waiting') {
                         return res.status(200).json({
                             service: service.service_name,
@@ -295,22 +298,23 @@ router.get('/:serviceId/users/:userId/status', function(req, res) {
                         });
                     }
 
-                    getQueuePosition(queue.queue_id, entry.position, function(err, result) {
+                    getQueuePosition(queue.queue_id, entry.position, entry.entry_id, function(err, result) {
                         if (err) {
                             return res.status(500).json({ error: "Database error" });
                         }
 
                         const position = result.position;
-
-                        getEstimate(serviceId, position, service.expected_duration, function(estimate) {
-                            return res.status(200).json({
-                                service: service.service_name,
-                                position: position,
-                                waitTime: estimate.waitTime,
-                                estimateSource: estimate.estimateSource,
-                                status: getStatus(position, false)
-                            });
+                        const sendEstimate = estimate => res.status(200).json({
+                            service: service.service_name,
+                            position,
+                            waitTime: estimate.waitTime,
+                            estimateSource: estimate.estimateSource,
+                            status: getStatus(position, false)
                         });
+                        if (entry.manual_wait_minutes !== null) {
+                            return sendEstimate({ waitTime: entry.manual_wait_minutes, estimateSource: "manual" });
+                        }
+                        getEstimate(serviceId, position, service.expected_duration, sendEstimate);
                     });
                 });
             });

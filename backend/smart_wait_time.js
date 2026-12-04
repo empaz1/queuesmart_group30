@@ -15,14 +15,14 @@ function getSmartWaitTime(serviceId, position, expectedDuration, callback) {
     // Get recent wait times for the service
     const sql = `
         SELECT
-            (julianday(qe.served_time) - julianday(qe.join_time)) * 1440 AS wait_minutes
+            (julianday(COALESCE(qe.service_started_at, qe.served_time)) - julianday(qe.join_time)) * 1440 AS wait_minutes
         FROM QueueEntry qe
         JOIN Queue q ON qe.queue_id = q.queue_id
         WHERE q.service_id = ?
             AND qe.status = 'served'
-            AND qe.served_time IS NOT NULL
-            AND julianday(qe.served_time) >= julianday(qe.join_time)
-        ORDER BY qe.served_time DESC
+            AND COALESCE(qe.service_started_at, qe.served_time) IS NOT NULL
+            AND julianday(COALESCE(qe.service_started_at, qe.served_time)) >= julianday(qe.join_time)
+        ORDER BY COALESCE(qe.service_started_at, qe.served_time) DESC
         LIMIT 20
     `;
 

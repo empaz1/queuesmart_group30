@@ -7,8 +7,9 @@ var badge = document.getElementById("status-badge");
 var updatesList = document.getElementById("updates");
 var leaveBtn = document.getElementById("leave-btn");
 
-var saved = getSavedQueue();
+var saved = null;
 var lastPosition = 0;
+var lastStatus = null;
 var timer = null;
 var loading = false;
 
@@ -57,12 +58,32 @@ function loadStatus() {
 
   fetch(url)
     .then(function (res) {
+      if (res.status === 401) {
+        clearInterval(timer);
+        window.location.replace("login_screen.html");
+        return null;
+      }
+      if (res.status === 404) {
+        clearInterval(timer);
+        clearQueue();
+        showEmpty();
+        return null;
+      }
       if (!res.ok) {
         throw new Error("Could not load status");
       }
       return res.json();
     })
     .then(function (data) {
+      if (data === null) return;
+      if (data.status === "Now Serving") {
+        if (lastStatus !== data.status) addUpdate("You've been called for service.");
+        render(data, data.status);
+        leaveBtn.hidden = true;
+        lastStatus = data.status;
+        return;
+      }
+      leaveBtn.hidden = false;
       if (data.position === 0) {
         clearQueue();
         clearInterval(timer);
@@ -138,11 +159,21 @@ leaveBtn.addEventListener("click", function () {
     });
 });
 
-if (saved === null) {
-  showEmpty();
-} else {
-  loadStatus();
-  timer = setInterval(loadStatus, 3000);
-}
-
-
+loadQueueSession()
+  .then(async function (session) {
+    const response = await fetch("/api/queue/user/" + encodeURIComponent(session.userId));
+    if (!response.ok) throw new Error("Could not load queue");
+    const ticket = await response.json();
+    saved = getSavedQueue();
+    if (ticket.active) {
+      saved = { userId: session.userId, serviceId: ticket.serviceId };
+      saveQueue(saved);
+    }
+    if (saved === null) return showEmpty();
+    loadStatus();
+    timer = setInterval(loadStatus, 3000);
+  })
+  .catch(function () {
+    showEmpty();
+    emptyState.textContent = "Could not load your queue status.";
+  });

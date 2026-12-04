@@ -3,6 +3,9 @@ const fs = require("fs");
 const path = require("path");
 const app = require("./app");
 const db = require("./db");
+const { hashSession } = require("./user_roles");
+const adminToken = "a".repeat(64);
+const userToken = "b".repeat(64);
 
 const schemaSql = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
 
@@ -18,6 +21,9 @@ beforeAll((done) => {
                 ('user1', 'alice@uh.edu', 'hash2', 'User'),
                 ('user2', 'bob@uh.edu', 'hash3', 'User')`);
 
+            db.run("INSERT INTO UserSession VALUES (?, 'admin1', ?), (?, 'user1', ?)",
+                [hashSession(adminToken), Date.now() + 60000, hashSession(userToken), Date.now() + 60000]);
+
             db.run(`INSERT INTO UserProfile (user_id, full_name, email, phone) VALUES 
                 ('user1', 'Alice Smith', 'alice@uh.edu', '555-0101'),
                 ('user2', 'Bob Jones', 'bob@uh.edu', '555-0102')`);
@@ -26,6 +32,8 @@ beforeAll((done) => {
             db.run(`INSERT INTO Service (service_id, service_name, description, expected_duration, priority_level) VALUES 
                 (1, 'Academic Advising', 'Degree planning', 15, 1),
                 (2, 'Financial Aid', 'FAFSA & scholarships', 20, 2)`);
+
+            db.run("DELETE FROM Queue");
 
             db.run(`INSERT INTO Queue (queue_id, service_id, status) VALUES 
                 (10, 1, 'open'),
@@ -54,7 +62,7 @@ describe("Admin Reporting API (GET /api/admin/reports)", () => {
     test("blocks non-admin users with 403", async () => {
         const res = await request(app)
             .get("/api/admin/reports")
-            .set("x-user-id", "user1");
+            .set("Cookie", "queuesmart_session=" + userToken);
         expect(res.statusCode).toBe(403);
     });
 
@@ -62,7 +70,7 @@ describe("Admin Reporting API (GET /api/admin/reports)", () => {
     test("returns full summary, service activity, and user history for Admin", async () => {
         const res = await request(app)
             .get("/api/admin/reports")
-            .set("x-user-id", "admin1");
+            .set("Cookie", "queuesmart_session=" + adminToken);
         
         expect(res.statusCode).toBe(200);
         expect(res.body.summary.totalEntries).toBe(3);
@@ -80,7 +88,7 @@ describe("Admin Reporting API (GET /api/admin/reports)", () => {
     test("filters reports by serviceId", async () => {
         const res = await request(app)
             .get("/api/admin/reports?serviceId=1")
-            .set("x-user-id", "admin1");
+            .set("Cookie", "queuesmart_session=" + adminToken);
 
         expect(res.statusCode).toBe(200);
         expect(res.body.summary.totalEntries).toBe(2);
@@ -92,7 +100,7 @@ describe("Admin Reporting API (GET /api/admin/reports)", () => {
     test("filters reports by startDate and endDate", async () => {
         const res = await request(app)
             .get("/api/admin/reports?startDate=2026-11-27&endDate=2026-11-30")
-            .set("x-user-id", "admin1");
+            .set("Cookie", "queuesmart_session=" + adminToken);
 
         expect(res.statusCode).toBe(200);
         expect(res.body.summary.totalEntries).toBe(2);
@@ -103,19 +111,19 @@ describe("Admin Reporting API (GET /api/admin/reports)", () => {
     test("returns 400 for invalid filter parameters", async () => {
         const res = await request(app)
             .get("/api/admin/reports?startDate=2026-12-01&endDate=2026-11-01")
-            .set("x-user-id", "admin1");
+            .set("Cookie", "queuesmart_session=" + adminToken);
 
         expect(res.statusCode).toBe(400);
     });
 
     test("returns 400 for invalid query formats", async () => {
-        const res1 = await request(app).get("/api/admin/reports?startDate=not-a-date").set("x-user-id", "admin1");
+        const res1 = await request(app).get("/api/admin/reports?startDate=not-a-date").set("Cookie", "queuesmart_session=" + adminToken);
         expect(res1.statusCode).toBe(400);
 
-        const res2 = await request(app).get("/api/admin/reports?endDate=not-a-date").set("x-user-id", "admin1");
+        const res2 = await request(app).get("/api/admin/reports?endDate=not-a-date").set("Cookie", "queuesmart_session=" + adminToken);
         expect(res2.statusCode).toBe(400);
 
-        const res3 = await request(app).get("/api/admin/reports?serviceId=abc").set("x-user-id", "admin1");
+        const res3 = await request(app).get("/api/admin/reports?serviceId=abc").set("Cookie", "queuesmart_session=" + adminToken);
         expect(res3.statusCode).toBe(400);
     });
 });

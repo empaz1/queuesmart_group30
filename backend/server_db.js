@@ -3,7 +3,7 @@ const path = require('path');
 
 const dbPath = process.env.NODE_ENV === 'test'
   ? ':memory:'
-  : path.join(__dirname, 'queuesmart.db');
+  : path.join(__dirname, 'queuesmart-legacy.db');
 
 const db = new Database(dbPath);
 

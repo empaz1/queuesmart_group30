@@ -103,7 +103,7 @@ function show_users(queue) {
         userDiv.className = "queue_user";
 
         userDiv.innerHTML = `
-            <span>${user.name}</span>
+            <span></span>
 
             <div class="user_buttons">
                 <button class="up_button">↑</button>
@@ -111,6 +111,7 @@ function show_users(queue) {
                 <button class="remove_button">Remove</button>
             </div>
         `;
+        userDiv.querySelector("span").textContent = user.name;
         const upButton = userDiv.querySelector(".up_button");
         upButton.addEventListener("click", async function(){
             const userInd = queue.Users.indexOf(user);
@@ -176,12 +177,13 @@ function show_queue() {
         const queueCard = document.createElement("div");
         queueCard.className = "queue_card";
         queueCard.innerHTML = `
-            <h3>${queue.Service}</h3>
+            <h3></h3>
             <p>People Waiting: ${queue.Users.length}</p>
             <p> Priority: ${queue.Priority}</p>
             <p> Expected Duration: ${queue.Duration} minutes</p>
             <button class="manage_queue_button">Manage Queue</button>
         `;
+        queueCard.querySelector("h3").textContent = queue.Service;
         const manageButton = queueCard.querySelector(".manage_queue_button");
         
         manageButton.addEventListener("click", function(){
@@ -228,4 +230,4 @@ serveButton.addEventListener("click", async function(){
         alert("Failed to serve next user");
     }
 });
-fetchQueues();
+requireStaffPage().then(fetchQueues).catch(error => console.error(error.message));

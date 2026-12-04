@@ -1,10 +1,9 @@
-//this connects with login_screen.html and server_backend.js
+// Login and registration for the QueueSmart app.
 document.addEventListener("DOMContentLoaded",() => {
     const loginView = document.getElementById("login-view");
     const registerView = document.getElementById("register-view");
     const viewSwitches = document.querySelectorAll(".view-switch");
 
-    const BASE_URL = "http://localhost:3000";
 
 //the switch between register and login
     viewSwitches.forEach(btn => {
@@ -31,7 +30,7 @@ document.addEventListener("DOMContentLoaded",() => {
             return alert("Passwords do not match ");
         }
         try {
-            const response = await fetch(`${BASE_URL}/api/auth/register`,{
+            const response = await fetch(`/api/auth/register`,{
                 method: "POST",
                 headers: {"Content-Type": "application/json" }, 
                 body: JSON.stringify({email,password,role: "User"})
@@ -58,7 +57,7 @@ document.addEventListener("DOMContentLoaded",() => {
         const password = document.getElementById("password").value;
 
         try {
-            const response = await fetch(`${BASE_URL}/api/auth/login`,{
+            const response = await fetch(`/api/auth/login`,{
                 method: "POST",
                 headers: {"Content-Type": "application/json" }, 
                 body: JSON.stringify({ email, password })
@@ -66,6 +65,7 @@ document.addEventListener("DOMContentLoaded",() => {
             const data = await response.json();
 
             if (response.ok) {
+                localStorage.removeItem("queuesmartUserQueue");
                 localStorage.setItem("userId", data.userId);
                 localStorage.setItem("role", data.role);
                 alert("Login successful!")

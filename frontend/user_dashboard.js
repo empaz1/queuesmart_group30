@@ -1,5 +1,5 @@
-const API_BASE = "http://localhost:3000/api";
-const CURRENT_USER_ID = "u1";
+const API_BASE = "/api";
+let CURRENT_USER_ID;
 
 var currentQueues = [];
 var canceledQueues = [];
@@ -7,13 +7,14 @@ var queueHistory = [];
 var notifications = [];
 
 var currentTab = "current";
-var selectedNotifIndex = -1;
+var selectedNotificationId = null;
 
 async function loadAllBackendData() {
   await Promise.all([
     fetchActiveQueue(),
     fetchHistoryData(),
-    fetchNotificationData()
+    fetchNotificationData(),
+    fetchProfile()
   ]);
   renderQueues();
   updateBadge();
@@ -22,14 +23,17 @@ async function loadAllBackendData() {
 async function fetchActiveQueue() {
   try {
     const res = await fetch(`${API_BASE}/queue/user/${CURRENT_USER_ID}`);
+    if (!res.ok) throw new Error("Request failed");
     const data = await res.json();
     currentQueues = [];
     if (data.active) {
       currentQueues.push({
         ticket: data.ticket,
+        serviceId: data.serviceId,
         service: data.service,
         wait: `${data.estimatedWaitMinutes} mins`,
         position: data.position,
+        inService: data.status === "Now Serving",
         date: "Today"
       });
     }
@@ -41,6 +45,7 @@ async function fetchActiveQueue() {
 async function fetchHistoryData() {
   try {
     const res = await fetch(`${API_BASE}/history/${CURRENT_USER_ID}`);
+    if (!res.ok) throw new Error("Request failed");
     const data = await res.json();
     canceledQueues = [];
     queueHistory = [];
@@ -71,12 +76,13 @@ async function fetchHistoryData() {
 async function fetchNotificationData() {
   try {
     const res = await fetch(`${API_BASE}/notifications/${CURRENT_USER_ID}`);
+    if (!res.ok) throw new Error("Request failed");
     const data = await res.json();
     notifications = data.map(n => ({
-      id: n.id,
-      title: n.title,
-      msg: n.text,
-      read: false
+      id: n.notificationId,
+      title: "Queue notification",
+      msg: n.message,
+      read: n.status === "viewed"
     }));
   } catch (err) {
     console.error("Error loading notifications:", err);
@@ -124,6 +130,12 @@ function changeQueueTab(tabName) {
   renderQueues();
 }
 
+function escapeHtml(value) {
+  const span = document.createElement("span");
+  span.textContent = value;
+  return span.innerHTML;
+}
+
 function renderQueues() {
   var list = document.getElementById("queue-list");
   list.innerHTML = "";
@@ -133,17 +145,23 @@ function renderQueues() {
       list.innerHTML = `
         <div class='empty-box'>
           <p style="margin-bottom: 12px;">You are not currently in any queue.</p>
-          <button class="btn btn-red" onclick="joinAcademicAdvisingQueue()">Join Academic Advising Line</button>
+          <a class="btn btn-red" href="join-queue.html">Join a queue</a>
         </div>`;
       return;
     }
 
     for (var i = 0; i < currentQueues.length; i++) {
       var item = currentQueues[i];
+      if (item.inService) {
+        list.innerHTML += "<div class='card'><div class='card-title'>" +
+          escapeHtml(item.service) + " (" + escapeHtml(item.ticket) + ")</div>" +
+          "<span>Now Serving</span></div>";
+        continue;
+      }
       list.innerHTML += 
         "<div class='card clickable' onclick='openQueueModal()'>" +
           "<div>" +
-            "<div class='card-title'>" + item.service + " (" + item.ticket + ")</div>" +
+            "<div class='card-title'>" + escapeHtml(item.service) + " (" + escapeHtml(item.ticket) + ")</div>" +
             "<div class='card-details'>" +
               "<span>Position: <b>#" + item.position + "</b></span>" +
               "<span>Est. Wait Time: <b>" + item.wait + "</b></span>" +
@@ -165,9 +183,9 @@ function renderQueues() {
       list.innerHTML += 
         "<div class='card'>" +
           "<div>" +
-            "<div class='card-title'>" + item.service + " (" + item.ticket + ")</div>" +
+            "<div class='card-title'>" + escapeHtml(item.service) + " (" + escapeHtml(item.ticket) + ")</div>" +
             "<div class='card-details'>" +
-              "<span>Date: <b>" + item.started + "</b></span>" +
+              "<span>Date: <b>" + escapeHtml(item.started) + "</b></span>" +
             "</div>" +
           "</div>" +
           "<div class='tag tag-canceled'>Canceled</div>" +
@@ -186,9 +204,9 @@ function renderQueues() {
       list.innerHTML += 
         "<div class='card'>" +
           "<div>" +
-            "<div class='card-title'>" + item.service + " (" + item.ticket + ")</div>" +
+            "<div class='card-title'>" + escapeHtml(item.service) + " (" + escapeHtml(item.ticket) + ")</div>" +
             "<div class='card-details'>" +
-              "<span>Date: <b>" + item.started + "</b></span>" +
+              "<span>Date: <b>" + escapeHtml(item.started) + "</b></span>" +
             "</div>" +
           "</div>" +
           "<div class='tag tag-history'>Completed</div>" +
@@ -212,34 +230,17 @@ function closeQueueModal() {
 
 async function cancelSelectedQueue() {
   try {
-    const res = await fetch(`${API_BASE}/queue/leave`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: CURRENT_USER_ID })
-    });
+    const res = await fetch(`${API_BASE}/join-queue/${currentQueues[0].serviceId}/users/${CURRENT_USER_ID}`, { method: "DELETE" });
 
     if (res.ok) {
       closeQueueModal();
+      clearQueue();
       await loadAllBackendData();
+    } else {
+      alert("Could not cancel your queue.");
     }
   } catch (err) {
     console.error("Failed to cancel queue:", err);
-  }
-}
-
-async function joinAcademicAdvisingQueue() {
-  try {
-    const res = await fetch(`${API_BASE}/queue/join`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: CURRENT_USER_ID, serviceId: "s1" })
-    });
-
-    if (res.ok) {
-      await loadAllBackendData();
-    }
-  } catch (err) {
-    console.error("Failed to join queue:", err);
   }
 }
 
@@ -263,48 +264,86 @@ function renderNotifications() {
         "<div class='notif-top'>" +
           "<div class='notif-title'>" + notif.title + "</div>" +
         "</div>" +
-        "<div class='notif-msg'>" + notif.msg + "</div>" +
+        "<div class='notif-msg'>" + escapeHtml(notif.msg) + "</div>" +
         "<div class='notif-status " + statusClass + "'>" + statusText + "</div>" +
       "</div>";
   }
 }
 
-function openNotifModal(index) {
-  selectedNotifIndex = index;
-  var notif = notifications[index];
-  notif.read = true;
-  updateBadge();
-  renderNotifications();
+async function updateNotification(id, action, method = "PATCH") {
+  const path = method === "DELETE" ? "item/" + id : id + "/" + action;
+  try {
+    const res = await fetch(`${API_BASE}/notifications/${path}`, { method });
+    if (!res.ok) throw new Error("Request failed");
+    await fetchNotificationData();
+    updateBadge();
+    renderNotifications();
+    return true;
+  } catch {
+    alert("Could not update the notification.");
+    return false;
+  }
+}
 
-  document.getElementById("nm-title").innerText = notif.title;
-  document.getElementById("nm-msg").innerText = notif.msg;
+async function openNotifModal(index) {
+  const notif = notifications[index];
+  selectedNotificationId = notif.id;
+  document.getElementById("nm-title").textContent = notif.title;
+  document.getElementById("nm-msg").textContent = notif.msg;
   document.getElementById("notif-modal").classList.remove("hide");
+  if (!notif.read) await updateNotification(notif.id, "read");
 }
 
 function closeNotifModal() {
   document.getElementById("notif-modal").classList.add("hide");
+  selectedNotificationId = null;
 }
 
 async function deleteNotif() {
-  try {
-    await fetch(`${API_BASE}/notifications/${CURRENT_USER_ID}`, { method: "DELETE" });
-    notifications = [];
+  if (selectedNotificationId !== null && await updateNotification(selectedNotificationId, null, "DELETE")) {
     closeNotifModal();
-    updateBadge();
-    renderNotifications();
-  } catch (err) {
-    console.error("Failed to delete notifications:", err);
   }
 }
 
-function markUnread() {
-  if (selectedNotifIndex > -1) {
-    notifications[selectedNotifIndex].read = false;
+async function markUnread() {
+  if (selectedNotificationId !== null && await updateNotification(selectedNotificationId, "unread")) {
     closeNotifModal();
-    updateBadge();
-    renderNotifications();
   }
 }
+
+async function fetchProfile() {
+  const response = await fetch(`${API_BASE}/profile/${CURRENT_USER_ID}`);
+  if (!response.ok) return;
+  const profile = await response.json();
+  document.getElementById("profile-name").value = profile.fullName;
+  document.getElementById("profile-email").value = profile.email;
+  document.getElementById("profile-phone").value = profile.phone ?? "";
+  document.getElementById("profile-email-alerts").checked = !!profile.preferences?.emailAlerts;
+  document.getElementById("profile-sms-alerts").checked = !!profile.preferences?.smsAlerts;
+}
+
+document.getElementById("profile-form").addEventListener("submit", async function (event) {
+  event.preventDefault();
+  const notice = document.getElementById("profile-notice");
+  try {
+    const res = await fetch(`${API_BASE}/profile/${CURRENT_USER_ID}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fullName: document.getElementById("profile-name").value,
+        phone: document.getElementById("profile-phone").value || null,
+        preferences: {
+          emailAlerts: document.getElementById("profile-email-alerts").checked,
+          smsAlerts: document.getElementById("profile-sms-alerts").checked
+        }
+      })
+    });
+    const data = await res.json();
+    notice.textContent = res.ok ? data.message : data.error;
+  } catch {
+    notice.textContent = "Could not update your profile.";
+  }
+});
 
 function updateBadge() {
   var count = 0;
@@ -323,7 +362,9 @@ function updateBadge() {
   }
 }
 
-//loadAllBackendData();
-document.addEventListener("DOMContentLoaded", () => {
-  loadAllBackendData();
+loadQueueSession().then(session => {
+  CURRENT_USER_ID = encodeURIComponent(session.userId);
+  return loadAllBackendData();
+}).catch(() => {
+  document.getElementById("queue-list").textContent = "Could not load your dashboard.";
 });

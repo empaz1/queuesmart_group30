@@ -39,6 +39,8 @@ beforeAll(function(done) {
         INSERT INTO Service (service_id, service_name, expected_duration)
         VALUES (3, 'IT Help Desk', 6);
 
+        DELETE FROM Queue;
+
         INSERT INTO Queue (queue_id, service_id, status)
         VALUES (2, 2, 'open');
 

@@ -1,5 +1,7 @@
 const request = require("supertest");
-const app = require("./app");
+const app = require("express")();
+app.use(require("express").json());
+app.use("/api/services", require("./services_backend"));
 
 const db = require("./db");
 const fs = require("fs");

@@ -4,29 +4,19 @@ var joinBtn = document.getElementById("join-btn");
 var leaveBtn = document.getElementById("leave-btn");
 var message = document.getElementById("message");
 
-var userName = "Guest";
+var userName = "";
 var services = [];
-var queues = [];
 var estimates = {};
 var selected = null;
 var joining = false;
+var inService = false;
 
 function getUserId() {
   return localStorage.getItem("userId");
 }
 
-function getWaiting(serviceId) {
-  var q = queues.find(function (q) {
-    return q.serviceId === serviceId;
-  });
-  return q ? q.users.length : 0;
-}
-
 function getWait(service) {
-  if (estimates[service.id]) {
-    return estimates[service.id].waitTime;
-  }
-  return getWaiting(service.id) * service.duration;
+  return estimates[service.id]?.waitTime ?? 0;
 }
 
 // Format wait time
@@ -48,6 +38,7 @@ function loadEstimates() {
     return fetch("/api/join-queue/" + s.id + "/estimate")
       .then(function (res) {
         if (!res.ok) {
+          if (res.status === 404) return null;
           throw new Error("Could not load estimate");
         }
         return res.json();
@@ -63,17 +54,7 @@ function loadEstimates() {
 
 // refresh queue information
 function refreshQueues() {
-  return fetch("/api/queues")
-    .then(function (res) {
-      if (!res.ok) {
-        throw new Error("Could not load queues");
-      }
-      return res.json();
-    })
-    .then(function (data) {
-      queues = data;
-      return loadEstimates();
-    })
+  return loadEstimates()
     .then(function () {
       showServices();
 
@@ -92,17 +73,24 @@ function refreshQueues() {
 }
 
 function showServices() {
-  listDiv.innerHTML = "";
-  services.forEach(function (s) {
+  listDiv.replaceChildren();
+  services.filter(function (s) { return estimates[s.id]; }).forEach(function (s) {
     var card = document.createElement("div");
     var estimate = estimates[s.id];
-    var waiting = estimate ? estimate.waiting : getWaiting(s.id);
-
     card.className = "service";
     card.setAttribute("data-id", s.id);
-    card.innerHTML = "<h3>" + s.name + "</h3>" +
-      "<p>" + waiting + " people waiting</p>" +
-      "<p>About " + getWait(s) + " min</p>";
+    var title = document.createElement("h3");
+    title.textContent = s.name;
+    var waiting = document.createElement("p");
+    waiting.textContent = estimate.waiting + " people waiting";
+    var wait = document.createElement("p");
+    wait.textContent = "About " + getWait(s) + " min";
+    card.append(title, waiting, wait);
+    if (estimate.acceptingArrivals === false) {
+      var closed = document.createElement("p");
+      closed.textContent = "Closed to arrivals";
+      card.append(closed);
+    }
 
     if (estimate && estimate.estimateSource === "historical") {
       var note = document.createElement("p");
@@ -154,8 +142,8 @@ function highlight(id) {
 
 function updateButtons() {
   var inQueue = getSavedQueue() !== null;
-  joinBtn.disabled = joining || inQueue || selected === null;
-  leaveBtn.disabled = !inQueue;
+  joinBtn.disabled = joining || inQueue || selected === null || !estimates[selected.id]?.acceptingArrivals;
+  leaveBtn.disabled = !inQueue || inService;
 }
 
 joinBtn.addEventListener("click", function () {
@@ -163,6 +151,8 @@ joinBtn.addEventListener("click", function () {
     message.textContent = "Please select a service first.";
     return;
   }
+
+  if (!estimates[selected.id]?.acceptingArrivals) return;
 
   if (!getUserId()) {
     message.textContent = "Please log in before joining a queue.";
@@ -189,7 +179,7 @@ joinBtn.addEventListener("click", function () {
     .then(function (result) {
       if (!result.ok) {
         message.textContent = result.data.error || "Could not join the queue.";
-        return;
+        return refreshQueues().catch(function () {});
       }
 
       saveQueue({ serviceId: selected.id, userId: getUserId() });
@@ -250,63 +240,28 @@ leaveBtn.addEventListener("click", function () {
     });
 });
 
-Promise.all([
-  fetch("/api/services").then(function (res) {
-    if (!res.ok) {
-      throw new Error("Could not load services");
+loadQueueSession()
+  .then(async function (session) {
+    const userId = encodeURIComponent(session.userId);
+    const [catalog, active, profile] = await Promise.all([
+      fetch("/api/services"), fetch("/api/queue/user/" + userId), fetch("/api/profile/" + userId)
+    ]);
+    if (!catalog.ok || !active.ok) throw new Error("Could not load queue data");
+    services = await catalog.json();
+    const ticket = await active.json();
+    userName = profile.ok ? (await profile.json()).fullName : "Guest";
+    inService = ticket.status === "Now Serving";
+    if (ticket.active) {
+      saveQueue({ userId: session.userId, serviceId: ticket.serviceId });
+      selected = services.find(service => service.id === ticket.serviceId) ?? null;
+      message.textContent = inService
+        ? "You're now being served by " + ticket.service + "."
+        : "You're already in the " + ticket.service + " queue.";
+      waitText.textContent = ticket.estimatedWaitMinutes + " minutes";
+    } else {
+      clearQueue();
     }
-    return res.json();
-  }),
-  fetch("/api/queues").then(function (res) {
-    if (!res.ok) {
-      throw new Error("Could not load queues");
-    }
-    return res.json();
-  })
-])
-  .then(function (results) {
-    services = results[0];
-    queues = results[1];
-    return loadEstimates();
-  })
-  .then(function () {
-    showServices();
-
-    var saved = getSavedQueue();
-    if (saved !== null) {
-      selected = services.find(function (s) {
-        return s.id === saved.serviceId;
-      });
-
-      if (selected) {
-        highlight(selected.id);
-        message.textContent = "You're already in the " + selected.name + " queue.";
-
-        fetch("/api/join-queue/" + saved.serviceId + "/users/" + saved.userId + "/status")
-          .then(function (res) {
-            return res.json();
-          })
-          .then(function (data) {
-            if (!data.error && data.position > 0) {
-              waitText.textContent = formatWait(
-                data.waitTime,
-                data.estimateSource
-              );
-            } else {
-              clearQueue();
-              selected = null;
-              waitText.textContent = "Select a service";
-              highlight(-1);
-              message.textContent = "You're no longer in that queue.";
-              updateButtons();
-            }
-          })
-          .catch(function () {
-            message.textContent = "Could not load your queue status.";
-          });
-      }
-    }
-
+    await refreshQueues();
     updateButtons();
   })
   .catch(function () {

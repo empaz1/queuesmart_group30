@@ -63,16 +63,19 @@ function createServiceCard(service) {
     const serviceList = document.getElementById("service_list");
     const serviceCard = document.createElement("div");
     serviceCard.className = "service_card";
-    serviceCard.dataset.id = service.id;;
+    serviceCard.dataset.id = service.id;
 
     serviceCard.innerHTML = `
-        <h3>${service.name}</h3>
-        <p>${service.description}</p>
+        <h3></h3>
+        <p class="service-description"></p>
         <p>Expected Duration: ${service.duration} minutes</p>
         <p>Priority: ${service.priority}</p>
         <button class="edit_button">Edit</button>
         <button class="delete_button">Delete</button>
     `;
+
+    serviceCard.querySelector("h3").textContent = service.name;
+    serviceCard.querySelector(".service-description").textContent = service.description;
 
     cardEventListeners(
         serviceCard,
@@ -208,4 +211,4 @@ form.addEventListener("submit", async function(event){
 });
 
 updateNoServicesMessage();
-fetchServices();
+requireStaffPage().then(fetchServices).catch(error => console.error(error.message));

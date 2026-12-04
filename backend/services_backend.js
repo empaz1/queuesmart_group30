@@ -45,7 +45,7 @@ function validation(name, description, duration, priority) {
     return null;
 }
 router.post("/", function(req, res){
-    const { name, description, duration, priority } = req.body;
+    const { name, description, duration, priority } = req.body || {};
     
     const validationError = validation(name, description, duration, priority);
     if (validationError) {
@@ -88,7 +88,7 @@ router.put("/:id", function(req, res){
         return res.status(400).json({error: "Invalid service ID"});
     }
     
-    const { name, description, duration, priority } = req.body;
+    const { name, description, duration, priority } = req.body || {};
 
     const error = validation(name, description, duration, priority);
 
