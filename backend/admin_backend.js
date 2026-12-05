@@ -74,8 +74,19 @@ router.post('/queues/call-next',verifyAdmin,(req, res) => {
                 position = CASE WHEN entry_id != ? AND position > ? THEN position - 1 ELSE position END
             WHERE queue_id = ? AND status = 'waiting' AND (entry_id = ? OR position > ?)`;
 
-        db.run(updateSql, [nextUser.entry_id, nextUser.entry_id, nextUser.position, nextUser.queue_id, nextUser.entry_id, nextUser.position], function(err) {
-            if (err) return res.status(500).json({ error: "Database error updating queue" });
+            db.run(
+            updateSql,
+            [
+                nextUser.entry_id,
+                nextUser.entry_id,
+                nextUser.entry_id,
+                nextUser.position,
+                nextUser.queue_id,
+                nextUser.entry_id,
+                nextUser.position
+            ],
+            function(err) {
+                if (err) return res.status(500).json({ error: "Database error updating queue" });
 
             db.all("SELECT user_id FROM QueueEntry WHERE queue_id = ? AND status = 'waiting' ORDER BY position ASC", [nextUser.queue_id], (err, remaining) => {
                 if (err) return res.status(500).json({ error: "Database error fetching remaining queue" });
@@ -91,5 +102,3 @@ router.post('/queues/call-next',verifyAdmin,(req, res) => {
 });
 
 module.exports = router;
-
-        

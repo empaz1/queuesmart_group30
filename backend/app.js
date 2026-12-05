@@ -5,7 +5,7 @@ const path = require('path');
 app.use(express.static(path.join(__dirname, '../frontend')));
 
 app.get("/", function(req, res) {
-    res.send("QueueSmart Backend API is functioning properly.");
+    res.sendFile(path.join(__dirname, '../frontend/login_screen.html'));
 });
 
 const loginRouter = require('./login_backend');
