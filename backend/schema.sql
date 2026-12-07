@@ -98,14 +98,14 @@ CREATE TABLE IF NOT EXISTS UserSession (
 
 -- Create credentials and the matching profile in one atomic statement.
 CREATE VIEW IF NOT EXISTS Registration AS
-SELECT uc.user_id, uc.email, uc.password_hash, up.full_name
+SELECT uc.user_id, uc.email, uc.password_hash, up.full_name, uc.role
 FROM UserCredentials uc JOIN UserProfile up ON up.user_id = uc.user_id;
 
 CREATE TRIGGER IF NOT EXISTS register_user
 INSTEAD OF INSERT ON Registration
 BEGIN
     INSERT INTO UserCredentials (user_id, email, password_hash, role)
-    VALUES (NEW.user_id, NEW.email, NEW.password_hash, 'User');
+    VALUES (NEW.user_id, NEW.email, NEW.password_hash, COALESCE(NEW.role, 'User'));
     INSERT INTO UserProfile (user_id, full_name, email)
     VALUES (NEW.user_id, NEW.full_name, NEW.email);
 END;

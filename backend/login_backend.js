@@ -22,17 +22,18 @@ router.post('/register', async (req, res) => {
         return res.status(400).json({ error: 'Full name must be between 1 and 100 characters' });
     }
 
+    const role = body.role === 'Administrator' ? 'Administrator' : 'User';
     const userId = crypto.randomUUID();
     const passwordHash = await bcrypt.hash(password, 10);
     db.run(`
-        INSERT INTO Registration (user_id, email, password_hash, full_name)
-        VALUES (?, ?, ?, ?)
-    `, [userId, identifier, passwordHash, full_name.trim()], err => {
+        INSERT INTO Registration (user_id, email, password_hash, full_name, role)
+        VALUES (?, ?, ?, ?, ?)
+    `, [userId, identifier, passwordHash, full_name.trim(), role], err => {
         if (err?.message.includes('UserCredentials.email')) {
             return res.status(409).json({ error: 'Email already in use' });
         }
         if (err) return res.status(500).json({ error: 'Database error during registration.' });
-        res.status(201).json({ message: 'Account created.', userId, role: 'User' });
+        res.status(201).json({ message: 'Account created.', userId, role });
     });
 });
 

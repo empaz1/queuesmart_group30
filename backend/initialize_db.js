@@ -60,6 +60,10 @@ async function initializeDatabase(db) {
             await exec('ALTER TABLE Queue ADD COLUMN flow_paused INTEGER NOT NULL DEFAULT 0 CHECK (flow_paused IN (0, 1))');
         }
         await upgradeQueueEntry(exec, all);
+        const registration = await all('PRAGMA table_info(Registration)');
+        if (registration.length && !registration.some(column => column.name === 'role')) {
+            await exec('DROP VIEW Registration');
+        }
         await exec(schema);
         await exec(`
             INSERT INTO UserProfile (user_id, full_name, email)

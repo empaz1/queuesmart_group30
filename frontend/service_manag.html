@@ -3,23 +3,26 @@
 
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title> QueueSmart - Service Management</title>
     <link rel="stylesheet" href="service_manag.css">
+    <link rel="stylesheet" href="site.css">
+    <script src="site-nav.js" defer></script>
 </head>
 
 <body>
-    <nav class="navbar">
-        <h1>QueueSmart</h1>
+    <header class="site-navbar">
+        <a class="site-brand" href="admin_dashboard.html">QueueSmart</a>
 
-        <div class="nav_links">
+        <nav class="site-nav" aria-label="Staff navigation">
             <a href="admin_dashboard.html">Admin Dashboard</a>
-            <a href="service_manag.html">Service Management</a>
+            <a href="service_manag.html" aria-current="page">Service Management</a>
             <a href="queue_manag.html">Queue Management</a>
-        </div>
-    </nav>
+        </nav>
+    </header>
 
     <main class="container">
-        <h1 class="page_title">Service Management</h1>
+        <h1 class="page_title page-title">Service Management</h1>
 
         <h2>Current Services</h2>
 

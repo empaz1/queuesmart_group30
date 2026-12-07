@@ -46,13 +46,7 @@ afterAll(async () => {
 async function registerAndLogin(email, full_name, role = 'User') {
     const registration = await api.post('/api/auth/register')
         .send({ email, password, full_name, role }).expect(201);
-    expect(registration.body.role).toBe('User');
-    if (role === 'Administrator') {
-        await new Promise((resolve, reject) => db.run(
-            "UPDATE UserCredentials SET role = 'Administrator' WHERE user_id = ?",
-            [registration.body.userId], err => err ? reject(err) : resolve()
-        ));
-    }
+    expect(registration.body.role).toBe(role);
     const agent = request.agent(app);
     const login = await agent.post('/api/auth/login').send({ email, password }).expect(200);
     expect(login.body).toMatchObject({ userId: registration.body.userId, role });
@@ -312,6 +306,8 @@ test('initialization upgrades a prior canonical database and rejects the incompa
         const all = promisify(old.all.bind(old));
         await exec(`PRAGMA foreign_keys = ON;
             ${oldSchema}
+            CREATE VIEW Registration AS SELECT user_id, email, password_hash, 'New User' AS full_name
+                FROM UserCredentials;
             INSERT INTO UserCredentials VALUES ('prior', 'prior@example.test', 'existing-hash', 'User');
             INSERT INTO UserCredentials VALUES ('partial', 'partial@example.test', 'existing-hash', 'User');
             INSERT INTO UserProfile (user_id, full_name, email) VALUES ('prior', 'Prior User', 'prior@example.test');
@@ -339,6 +335,7 @@ test('initialization upgrades a prior canonical database and rejects the incompa
         expect(await all('SELECT status, served_time FROM QueueEntry')).toEqual([{ status: 'served', served_time: null }]);
         await exec("INSERT INTO QueueEntry (queue_id, user_id, position, status) VALUES (7, 'prior', 1, 'canceled')");
         expect(await all("SELECT entry_id FROM QueueEntry WHERE status = 'canceled'")).toEqual([{ entry_id: 501 }]);
+        expect((await all('PRAGMA table_info(Registration)')).map(column => column.name)).toContain('role');
         expect(await all('PRAGMA foreign_key_check')).toEqual([]);
         await expect(exec("INSERT INTO NotificationHistory (user_id, message) VALUES ('absent', 'invalid')"))
             .rejects.toThrow('FOREIGN KEY');
@@ -608,4 +605,15 @@ test('two-step serving is exclusive, restart-safe and compatible with one-step s
     await adminApi.get('/api/queues?controls=1').expect(200).expect(({ body }) => {
         expect(body.find(queue => queue.serviceId === id).nowServing.entryId).toBe(twoStep.body.entryId);
     });
+});
+
+
+test('registering as an administrator grants access after login', async () => {
+    const payload = { email: 'signup-admin@example.test', password, role: 'Administrator' };
+    await api.post('/api/auth/register').send(payload).expect(201).expect(({ body }) => {
+        expect(body.role).toBe('Administrator');
+    });
+    const client = request.agent(app);
+    await client.post('/api/auth/login').send({ email: payload.email, password }).expect(200);
+    await client.get('/api/admin/dashboard').expect(200);
 });

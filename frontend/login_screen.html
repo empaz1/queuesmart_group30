@@ -5,8 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sign in</title>
     <link rel="stylesheet" href="login_screen.css">
-  </head>
+    <link rel="stylesheet" href="site.css">
+  <script src="site-nav.js" defer></script>
+</head>
   <body>
+    <header class="site-navbar">
+        <a class="site-brand" href="login_screen.html">QueueSmart</a>
+    </header>
     <main class="login-card">
         <section class="login-content" aria-labelledby="login-title">
             <div id="login-view">
@@ -14,7 +19,7 @@
                     <span id="role-pill" class ="role-pill">User Portal</span>
                 </div>
 
-                <h1 id="login-title">Welcome to QueueSmart</h1>
+                <h1 class="page-title" id="login-title">Welcome to QueueSmart</h1>
                 <p id="login-subtitle" class="login-intro">Login or register to continue to your account.</p>
 
                 <form class="login-form" action="#" method="post">
@@ -38,7 +43,7 @@
             </div>
 
             <div id="register-view" hidden>
-                <h1 id="register-title">Create your account</h1>
+                <h1 class="page-title" id="register-title">Create your account</h1>
                 <p class="login-intro">Register to get started with QueueSmart.</p>
                 <form class="login-form" action="#" method="post">
                     <div class="login-field">

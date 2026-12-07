@@ -5,15 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>QueueSmart - Admin Dashboard</title>
   <link rel="stylesheet" href="admin_dash.css">
+  <link rel="stylesheet" href="site.css">
+  <script src="site-nav.js" defer></script>
 </head>
 <body>
 
-  <header class="navbar">
-    <div class="brand-group">
-      <div class="nav-brand">QueueSmart</div>
-      <span class="admin-label">Admin Dashboard</span>
-    </div>
-    <nav class="nav-menu" aria-label="Admin navigation">
+  <header class="site-navbar">
+    <a class="site-brand" href="admin_dashboard.html">QueueSmart</a>
+    <nav class="site-nav nav-menu" aria-label="Admin navigation">
       <button class="nav-btn active" id="nav-dash" type="button" data-page="dashboard" aria-current="page">Service Management</button>
       <button class="nav-btn" id="nav-queues" type="button" data-page="queues">Queue Management</button>
       <button class="nav-btn" id="nav-reports" type="button" data-page="reports">Reports</button>
@@ -23,7 +22,7 @@
 
   <main class="container">
     <section id="page-dashboard" aria-labelledby="services-title">
-      <h1 id="services-title">Queue Management</h1>
+      <h1 class="page-title" id="services-title">Queue Management</h1>
       <h2 class="section-title">Current Queues</h2>
       <p id="admin-summary" role="status"></p>
       <p><a href="service_manag.html">Manage services</a> · <a href="queue_manag.html">Reorder queues</a> · <a href="/api/admin/reports">View report (JSON)</a></p>
@@ -33,7 +32,7 @@
     <section id="page-reports" class="hide" aria-labelledby="reports-title">
       <div class="page-heading">
         <div>
-          <h1 id="reports-title">Admin Reports &amp; CSV Export</h1>
+          <h1 class="page-title" id="reports-title">Admin Reports &amp; CSV Export</h1>
         </div>
         <button class="button button-secondary" id="back-to-dash-from-reports" type="button">Back to services</button>
       </div>
@@ -118,7 +117,7 @@
     <section id="page-queues" class="hide" aria-labelledby="queue-title">
       <div class="page-heading">
         <div>
-          <h1 id="queue-title">Queue Management</h1>
+          <h1 class="page-title" id="queue-title">Queue Management</h1>
         </div>
         <button class="button button-secondary" id="back-to-services" type="button">Back to services</button>
       </div>

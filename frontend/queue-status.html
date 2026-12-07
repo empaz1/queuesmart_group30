@@ -5,18 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Queue Status - QueueSmart</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="site.css">
+  <script src="site-nav.js" defer></script>
 </head>
 <body>
-  <header>
-    <h1>QueueSmart</h1>
-    <nav>
+  <header class="site-navbar">
+    <a class="site-brand" href="user_dashboard.html">QueueSmart</a>
+    <nav class="site-nav" aria-label="Queue navigation">
       <a href="join-queue.html">Join Queue</a>
-      <a href="queue-status.html">Queue Status</a>
+      <a href="queue-status.html" aria-current="page">Queue Status</a>
     </nav>
   </header>
 
   <main>
-    <h2>Queue Status</h2>
+    <h1 class="page-title">Queue Status</h1>
 
     <!-- shown when the user hasn't joined anything -->
     <div id="empty-state">

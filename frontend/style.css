@@ -1,49 +1,7 @@
-/* red / black / white */
-
-body {
-  font-family: Arial, sans-serif;
-  margin: 0;
-  background: #f5f5f5;
-  color: #222;
-}
-
-header {
-  background: #d4082f;
-  color: white;
-  padding: 12px 20px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 4px solid black;
-}
-
-header h1 {
-  margin: 0;
-  font-size: 22px;
-}
-
-nav a {
-  color: white;
-  margin-left: 15px;
-  text-decoration: none;
-}
-
-nav a:hover {
-  text-decoration: underline;
-}
-
 main {
   max-width: 700px;
   margin: 20px auto;
   padding: 0 15px;
-}
-
-h2 {
-  h2 {
-  display: inline-block;
-  border-bottom: 3px solid #d4082f;
-  padding-bottom: 6px;
-}
 }
 
 #service-list {
@@ -66,7 +24,7 @@ h2 {
 }
 
 .service.selected {
-  border-color: #d4082f;
+  border-color: var(--site-red);
   background: #fdecee;
 }
 
@@ -76,7 +34,7 @@ h2 {
 
 .service p {
   margin: 3px 0;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 #wait-box {
@@ -89,11 +47,11 @@ h2 {
 .buttons button, #leave-btn {
   padding: 10px 18px;
   margin-right: 8px;
-  font-size: 15px;
+  font-size: 16px;
   border: none;
   border-radius: 4px;
   cursor: pointer;
-  background: #d4082f;
+  background: var(--site-red);
   color: white;
 }
 
@@ -115,7 +73,7 @@ button:disabled {
 }
 
 a {
-  color: #d4082f;
+  color: var(--site-red);
 }
 
 #message {
@@ -142,11 +100,11 @@ a {
   border-radius: 12px;
   background: #777;
   color: white;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .badge.almost {
-  background: #d4082f;
+  background: var(--site-red);
 }
 
 .badge.served {
@@ -155,7 +113,7 @@ a {
 
 #updates {
   padding-left: 20px;
-  font-size: 14px;
+  font-size: 16px;
   max-height: 150px;
   overflow-y: auto;
 }

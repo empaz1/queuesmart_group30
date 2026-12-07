@@ -1,47 +1,12 @@
-body {
-    font-family: Arial, sans-serif;
-    background-color: #f5f5f5;
-    margin: 0;
-    color: #1a1a1a;
-}
-
-.navbar {
-    background-color: #d4082f;
-    color: white;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 18px 25px
-}
-
-.navbar h1 {
-    margin: 0;
-    font-size: 28px;
-}
-
-.nav_links {
-    display: flex;
-    gap: 25px;
-}
-
-.nav_links a {
-    color: white;
-    text-decoration: none;
-    font-size: 18px;
-}
-
-
 .container {
     max-width: 875px;
+    width: min(100% - 32px, 875px);
     margin: 25px auto;
 }
 
 .page_title {
-    font-size: 30px;
     margin-bottom: 25px;
 
-    border-bottom: 2px solid #d4082f;
-    padding-bottom: 10px;
 }
 
 h2 {
@@ -113,13 +78,13 @@ button {
 
 #add_service_button,
     button[type="submit"] {
-        background-color: #d4082f;
+        background-color: var(--site-red);
         color: white;
     }
 
 
 .edit_button {
-    background-color: #d4082f;
+    background-color: var(--site-red);
     color: white;
     margin-right: 5px;
     margin-top: 10px;

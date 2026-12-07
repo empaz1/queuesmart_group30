@@ -14,9 +14,14 @@ document.addEventListener("DOMContentLoaded",() => {
     const loginSubmitBtn = document.getElementById("login-submit-btn") || loginView?.querySelector("button[type='submit']");
     const usernameInput = document.getElementById("username");
 
+    const signupButton = loginView.querySelector('[data-view="register"]');
+    const registerTitle = document.getElementById("register-title");
+
     toggleAdminLink?.addEventListener("click", (event) => {
         event.preventDefault();
         adminMode = !adminMode;
+        signupButton.textContent = adminMode ? "Register as admin" : "Register here";
+        registerTitle.textContent = adminMode ? "Create an admin account" : "Create your account";
         if (rolePill) {
             rolePill.textContent = adminMode ? "Administrator Portal" : "Standard User Portal";
             rolePill.style.background = adminMode ? "#1e293b" : "#e8eef5";
@@ -80,12 +85,16 @@ document.addEventListener("DOMContentLoaded",() => {
             const response = await fetch(`/api/auth/register`,{
                 method: "POST",
                 headers: {"Content-Type": "application/json" },
-                body: JSON.stringify({username: email, password, role: "User"})
+                body: JSON.stringify({
+                    email, password,
+                    role: adminMode ? "Administrator" : "User"
+                })
             });
             const data = await response.json();
 
             if (response.ok) {
-                alert("Account is created! ");
+                registerForm.reset();
+                alert("Account created. Sign in with your email and password.");
                 document.querySelector('.view-switch[data-view="login"]').click();
             } else {
                 alert(data.error || "Registration error. Please try again.")

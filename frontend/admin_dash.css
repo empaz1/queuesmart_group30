@@ -1,68 +1,14 @@
 :root {
   color-scheme: light;
-  font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
-  color: #202326;
-  --red: #dc0032;
+  --red: var(--site-red);
   --red-dark: #b8002a;
-  --ink: #202326;
+  --ink: var(--site-ink);
   --muted: #62696d;
-  --line: #e3e5e3;
+  --line: var(--site-border);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { min-width: 320px; min-height: 100vh; background: #f5f5f5; color: var(--ink); }
-
-.navbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 44px;
-  gap: 12px;
-  padding: 0 16px;
-  color: #fff;
-  background: var(--red);
-}
-.nav-brand {
-  font-size: 17px;
-  font-weight: bold;
-  white-space: nowrap;
-}
-.brand-group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  white-space: nowrap;
-}
-.admin-label {
-  padding-left: 10px;
-  border-left: 1px solid rgba(255, 255, 255, .55);
-  font-size: 11px;
-  font-weight: 600;
-}
-.nav-menu {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.nav-btn {
-  min-height: 44px;
-  padding: 0 10px;
-  color: #fff;
-  background: none;
-  border: 0;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 650;
-  transition: background-color 140ms ease, opacity 140ms ease;
-}
-.nav-btn:hover {
-  background: rgba(255, 255, 255, .14);
-  border-radius: 4px;
-}
-.nav-btn.active {
-  color: #fff;
-  box-shadow: inset 0 -2px #fff;
-}
 
 .container {
   width: min(100% - 40px, 1120px);
@@ -77,9 +23,6 @@ body { min-width: 320px; min-height: 100vh; background: #f5f5f5; color: var(--in
 #page-dashboard h1,
 #page-queues h1 {
   margin-bottom: 14px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #f27b8f;
-  font-size: 20px;
   line-height: 1.2;
 }
 .section-title {
@@ -107,10 +50,10 @@ body { min-width: 320px; min-height: 100vh; background: #f5f5f5; color: var(--in
   border-color: #e79baa;
   box-shadow: 0 2px 8px rgba(70, 20, 30, .08);
 }
-.service-card > strong { font-size: 14px; }
+.service-card > strong { font-size: 22px; }
 .service-card > span:not(.button) {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 14px;
 }
 .service-card .button { margin-top: 1px; }
 
@@ -126,7 +69,7 @@ body { min-width: 320px; min-height: 100vh; background: #f5f5f5; color: var(--in
   display: grid;
   gap: 5px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 650;
 }
 .service-picker select {
@@ -153,9 +96,9 @@ body { min-width: 320px; min-height: 100vh; background: #f5f5f5; color: var(--in
 }
 .stat-label, .muted {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 14px;
 }
-.stat-value { font-size: 14px; }
+.stat-value { font-size: 16px; }
 
 .queue-controls, .queue-actions, .now-serving, .table-heading {
   display: flex;
@@ -169,7 +112,7 @@ body { min-width: 320px; min-height: 100vh; background: #f5f5f5; color: var(--in
 }
 .queue-message, .dashboard-notice {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 14px;
 }
 .now-serving {
   margin-bottom: 12px;
@@ -197,12 +140,12 @@ body { min-width: 320px; min-height: 100vh; background: #f5f5f5; color: var(--in
 .queue-table th {
   color: #555;
   background: #f1f1f1;
-  font-size: 11px;
+  font-size: 14px;
   text-align: left;
 }
 .queue-table td {
   border-top: 1px solid #eceeed;
-  font-size: 12px;
+  font-size: 16px;
   vertical-align: top;
 }
 .customer-identity, .appointment-details {
@@ -211,7 +154,7 @@ body { min-width: 320px; min-height: 100vh; background: #f5f5f5; color: var(--in
 }
 .customer-identity span, .appointment-details {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 14px;
 }
 .row-actions {
   display: flex;
@@ -270,7 +213,7 @@ body { min-width: 320px; min-height: 100vh; background: #f5f5f5; color: var(--in
   border-radius: 4px;
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
@@ -310,18 +253,12 @@ body { min-width: 320px; min-height: 100vh; background: #f5f5f5; color: var(--in
   box-shadow: none;
   cursor: not-allowed;
 }
-.button:focus-visible, .table-action:focus-visible, .nav-btn:focus-visible {
+.button:focus-visible, .table-action:focus-visible {
   outline: 3px solid rgba(220, 0, 50, .28);
   outline-offset: 2px;
 }
 
 @media (max-width: 560px) {
-  .navbar { padding-inline: 10px; }
-  .nav-menu { gap: 4px; }
-  .nav-btn {
-    padding-inline: 6px;
-    font-size: 11px;
-  }
   .queue-overview {
     justify-content: space-between;
     gap: 8px;

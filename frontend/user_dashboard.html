@@ -5,25 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>QueueSmart-User Dashboard</title>
   <link rel="stylesheet" href="user_dashboard.css">
+  <link rel="stylesheet" href="site.css">
+  <script src="site-nav.js" defer></script>
 </head>
 <body>
 
-  <div class="navbar">
-    <div class="nav-brand">QueueSmart</div>
-    <div class="nav-menu">
+  <header class="site-navbar">
+    <a class="site-brand" href="user_dashboard.html">QueueSmart</a>
+    <nav class="site-nav" aria-label="Customer navigation">
       <a class="nav-btn" href="join-queue.html">Join queue</a>
       <a class="nav-btn" href="queue-status.html">Queue status</a>
       <button class="nav-btn active" id="nav-dash" onclick="showPage('dashboard')">Dashboard</button>
       <button class="nav-btn" id="nav-service" onclick="showPage('service')">Profile</button>
       <button class="nav-btn" id="nav-notif" onclick="showPage('notifications')">Notifications <span id="badge" class="badge hide">0</span></button>
       <button class="nav-btn" type="button" onclick="signOut()">Sign out</button>
-    </div>
-  </div>
+    </nav>
+  </header>
 
   <div class="container">
 
     <div id="page-dashboard">
-      <h1 class="Welcome">Welcome to QueueSmart!</h1>
+      <h1 class="page-title">Welcome to QueueSmart!</h1>
 
       <div class="tabs">
         <button class="tab-btn active" id="tab-current" onclick="changeQueueTab('current')">Current queues</button>
@@ -35,12 +37,12 @@
     </div>
 
     <div id="page-notifications" class="hide">
-      <h1>Notifications</h1>
+      <h1 class="page-title">Notifications</h1>
       <div id="notif-list"></div>
     </div>
 
     <div id="page-service" class="hide">
-      <h1>Profile</h1>
+      <h1 class="page-title">Profile</h1>
       <form id="profile-form">
         <p><label>Full name <input id="profile-name" maxlength="100" required></label></p>
         <p><label>Email <input id="profile-email" type="email" readonly></label></p>
