@@ -19,7 +19,7 @@ body {
     display: grid;
     place-items: center;
     padding: 100px;
-    background-color:- #ffffff;
+    background-color: #ffffff;
     border-top: 75px solid #d4082f;
 }
 
@@ -124,6 +124,14 @@ body {
     outline-offset: 3px;
 }
 
+.login-submit.admin-mode {
+    background: #1e293b;
+}
+
+.login-submit.admin-mode:hover {
+    background: #0f172a;
+}
+
 .register-prompt {
     margin: 28px 0 0;
     color: #0d0d0d;
@@ -145,6 +153,34 @@ body {
 .view-switch:focus-visible {
     outline: 2px solid #9f1010;
     outline-offset: 3px;
+}
+
+.role-badge {
+    text-align: center;
+    margin-bottom: 10px;
+}
+
+.role-pill {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: #e8eef5;
+    color: #1f3a5f;
+}
+
+.auth-switch {
+    margin-top: 10px;
+    font-size: 0.9rem;
+    text-align: center;
+    width: 100%;
+}
+
+.auth-switch a {
+    color: #0000ee;
+    font-weight: 600;
+    text-decoration: underline;
 }
 
 @media (max-width: 720px) {

@@ -5,13 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sign in</title>
     <link rel="stylesheet" href="login_screen.css">
-  </head>  
-<body>
+  </head>
+  <body>
     <main class="login-card">
         <section class="login-content" aria-labelledby="login-title">
             <div id="login-view">
+                <div id="role-badge" class="role-badge">
+                    <span id="role-pill" class ="role-pill">User Portal</span>
+                </div>
+
                 <h1 id="login-title">Welcome to QueueSmart</h1>
-                <p class="login-intro">Login or register to continue to your account.</p>
+                <p id="login-subtitle" class="login-intro">Login or register to continue to your account.</p>
+
                 <form class="login-form" action="#" method="post">
                     <div class="login-field">
                         <label for="username">Email</label>
@@ -23,9 +28,12 @@
                     </div>
                     <button class="login-submit" type="submit">Login</button>
                 </form>
-                <p class="register-prompt">
-                    Don't have an account?
+                <p class="register-prompt"> Don't have an account?
                     <button class="view-switch" type="button" data-view="register">Register here</button>
+                </p>
+                <p class="auth-switch">
+                    <span id="role-prompt">Admin?</span>
+                    <a href="#" id="toggle-admin-login">Click here for Admin Login</a>
                 </p>
             </div>
 
@@ -54,6 +62,6 @@
             </div>
         </section>
     </main>
-    <script src="login.js"></script>
+    <script src="login_backend.js"></script>
 </body>
 </html>

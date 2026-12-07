@@ -61,4 +61,17 @@ describe("User Handling, verifyAdmin Tests", () => {
         expect(next).toHaveBeenCalled();
         expect(req.user).toEqual(adminUser);
     });
+
+    test("returns 500 when there is a database error", () => {
+        req.headers.cookie = "queuesmart_session=" + "d".repeat(64);
+
+        db.get.mockImplementation((query, params, callback) => {
+            callback(new Error("Database connection failed"), null);
+        });
+
+        verifyAdmin(req, res, next);
+        expect(res.status).toHaveBeenCalledWith(500);
+        expect(res.json).toHaveBeenCalledWith({ error: "Database error verifying session." });
+        expect(next).not.toHaveBeenCalled();
+    });
 });

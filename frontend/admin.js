@@ -88,7 +88,7 @@ function renderQueue() {
 }
 
 function showPage(page) {
-  for (const name of ["dashboard", "queues"]) {
+  for (const name of ["dashboard", "queues", "reports"]) {
     const active = name === page;
     $(`#page-${name}`).classList.toggle("hide", !active);
     const button = $(`#nav-${name === "dashboard" ? "dash" : name}`);
@@ -227,6 +227,121 @@ $("#confirm-cancel").addEventListener("click", () => {
   mutate(`/api/queues/${serviceId}/users/${encodeURIComponent(id)}`,
     { method: "DELETE" }, "Queue entry canceled.");
 });
+$("#back-to-dash-from-reports").addEventListener("click", () => showPage("dashboard"));
+
+function getReportQueryParams() {
+  const params = new URLSearchParams();
+  const fields = { startDate: "#report-start-date", endDate: "#report-end-date", serviceId: "#report-service-id" };
+  for (const [field, selector] of Object.entries(fields)) {
+    const value = $(selector).value;
+    if (value) params.set(field, value);
+  }
+  return params;
+}
+
+$("#generate-report-btn").addEventListener("click", async () => {
+  const msgEl = $("#report-message");
+  const params = getReportQueryParams();
+  const url = "/api/admin/reports" + (params.toString() ? `?${params.toString()}` : "");
+
+  try {
+    const data = await api(url);
+
+    if (msgEl) msgEl.textContent = `Report generated at ${data.generatedAt}`;
+    $("#rep-total-entries").textContent = data.summary?.totalEntries ?? 0;
+    $("#rep-total-served").textContent = data.summary?.totalServed ?? 0;
+    $("#rep-total-in-service").textContent = data.summary?.totalInService ?? 0;
+    $("#rep-total-waiting").textContent = data.summary?.totalWaiting ?? 0;
+    $("#rep-total-canceled").textContent = data.summary?.totalCanceled ?? 0;
+    $("#rep-avg-wait").textContent = data.summary?.averageWaitTimeMinutes ?? 0;
+
+    const serviceBody = $("#report-service-body");
+    serviceBody.replaceChildren();
+    if (!data.serviceActivity || data.serviceActivity.length === 0) {
+      const emptyCell = cell("Service", "No service activity for selected filters.");
+      emptyCell.colSpan = 8;
+      emptyCell.className = "empty-queue";
+      const tr = document.createElement("tr");
+      tr.append(emptyCell);
+      serviceBody.append(tr);
+    } else {
+      data.serviceActivity.forEach((s) => {
+        const tr = document.createElement("tr");
+        tr.append(
+          cell("Service", s.serviceName),
+          cell("Queues", s.totalQueues),
+          cell("Participants", s.totalParticipants),
+          cell("Served", s.usersServed),
+          cell("Waiting", s.usersWaiting),
+          cell("In service", s.usersInService),
+          cell("Canceled", s.usersCanceled),
+          cell("Avg wait (min)", s.averageWaitTimeMinutes)
+        );
+        serviceBody.append(tr);
+      });
+    }
+
+    const historyBody = $("#report-history-body");
+    historyBody.replaceChildren();
+    if (!data.userHistory || data.userHistory.length === 0) {
+      const emptyCell = cell("History", "No participation history for selected filters.");
+      emptyCell.colSpan = 9;
+      emptyCell.className = "empty-queue";
+      const tr = document.createElement("tr");
+      tr.append(emptyCell);
+      historyBody.append(tr);
+    } else {
+      data.userHistory.forEach((h) => {
+        const tr = document.createElement("tr");
+        tr.append(
+          cell("Entry", h.entryId),
+          cell("User ID", h.userId),
+          cell("Full name", h.fullName),
+          cell("Service", h.serviceName),
+          cell("Status", h.participationStatus),
+          cell("Join time", h.joinTime || ""),
+          cell("Service start", h.serviceStartedAt || ""),
+          cell("Completed", h.serviceCompletedAt || h.servedTime || ""),
+          cell("Wait (min)", h.waitTimeMinutes ?? "")
+        );
+        historyBody.append(tr);
+      });
+    }
+  } catch (err) {
+    if (msgEl) msgEl.textContent = `Network error loading report: ${err.message}`;
+  }
+});
+
+$("#export-csv-btn")?.addEventListener("click", async () => {
+  const msgEl = $("#report-message");
+  const params = getReportQueryParams();
+  params.set("format", "csv");
+
+  try {
+    const res = await fetch(`/api/admin/reports?${params.toString()}`);
+    if (res.status === 401) window.location.replace("login_screen.html");
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      if (msgEl) msgEl.textContent = errBody.error || `Failed to export CSV (${res.status}).`;
+      return;
+    }
+
+    const csvText = await res.text();
+    const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "queuesmart-report.csv";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    if (msgEl) msgEl.textContent = "Downloaded queuesmart-report.csv";
+  } catch (err) {
+    if (msgEl) msgEl.textContent = `Network error exporting CSV: ${err.message}`;
+  }
+});
+
 refresh().catch(err => {
   $("#admin-summary").textContent = err.message;
   $("#call-next").disabled = true;

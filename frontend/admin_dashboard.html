@@ -16,6 +16,7 @@
     <nav class="nav-menu" aria-label="Admin navigation">
       <button class="nav-btn active" id="nav-dash" type="button" data-page="dashboard" aria-current="page">Service Management</button>
       <button class="nav-btn" id="nav-queues" type="button" data-page="queues">Queue Management</button>
+      <button class="nav-btn" id="nav-reports" type="button" data-page="reports">Reports</button>
       <button class="nav-btn" type="button" onclick="signOut()">Sign out</button>
     </nav>
   </header>
@@ -28,6 +29,91 @@
       <p><a href="service_manag.html">Manage services</a> · <a href="queue_manag.html">Reorder queues</a> · <a href="/api/admin/reports">View report (JSON)</a></p>
       <div id="admin-queue-list" class="service-list"></div>
     </section>
+
+    <section id="page-reports" class="hide" aria-labelledby="reports-title">
+      <div class="page-heading">
+        <div>
+          <h1 id="reports-title">Admin Reports &amp; CSV Export</h1>
+        </div>
+        <button class="button button-secondary" id="back-to-dash-from-reports" type="button">Back to services</button>
+      </div>
+
+      <div class="service-toolbar">
+        <div class="queue-controls">
+          <label class="service-picker" for="report-start-date">Start date
+            <input id="report-start-date" type="date" />
+          </label>
+          <label class="service-picker" for="report-end-date">End date
+            <input id="report-end-date" type="date" />
+          </label>
+          <label class="service-picker" for="report-service-id">Service ID
+            <input id="report-service-id" type="number" min="1" placeholder="All services" />
+          </label>
+          <div class="queue-actions">
+            <button class="button button-primary" id="generate-report-btn" type="button">Generate Report</button>
+            <button class="button button-secondary" id="export-csv-btn" type="button">Export CSV</button>
+          </div>
+        </div>
+        <p id="report-message" class="queue-message" aria-live="polite"></p>
+      </div>
+
+      <div class="queue-overview" id="report-summary" aria-live="polite">
+        <div><span class="stat-label">Total entries</span><strong class="stat-value" id="rep-total-entries">0</strong></div>
+        <div><span class="stat-label">Served</span><strong class="stat-value" id="rep-total-served">0</strong></div>
+        <div><span class="stat-label">In service</span><strong class="stat-value" id="rep-total-in-service">0</strong></div>
+        <div><span class="stat-label">Waiting</span><strong class="stat-value" id="rep-total-waiting">0</strong></div>
+        <div><span class="stat-label">Canceled</span><strong class="stat-value" id="rep-total-canceled">0</strong></div>
+        <div><span class="stat-label">Avg wait (min)</span><strong class="stat-value" id="rep-avg-wait">0</strong></div>
+      </div>
+
+      <div class="table-heading">
+        <h2>Service activity</h2>
+      </div>
+      <div class="queue-table-wrap">
+        <table class="queue-table">
+          <thead>
+            <tr>
+              <th scope="col">Service</th>
+              <th scope="col">Queues</th>
+              <th scope="col">Participants</th>
+              <th scope="col">Served</th>
+              <th scope="col">Waiting</th>
+              <th scope="col">In service</th>
+              <th scope="col">Canceled</th>
+              <th scope="col">Avg wait (min)</th>
+            </tr>
+          </thead>
+          <tbody id="report-service-body">
+            <tr><td colspan="8" class="empty-queue">No report data loaded yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-heading" style="margin-top: 18px;">
+        <h2>User participation history</h2>
+      </div>
+      <div class="queue-table-wrap">
+        <table class="queue-table">
+          <thead>
+            <tr>
+              <th scope="col">Entry</th>
+              <th scope="col">User ID</th>
+              <th scope="col">Full name</th>
+              <th scope="col">Service</th>
+              <th scope="col">Status</th>
+              <th scope="col">Join time</th>
+              <th scope="col">Service start</th>
+              <th scope="col">Completed</th>
+              <th scope="col">Wait (min)</th>
+            </tr>
+          </thead>
+          <tbody id="report-history-body">
+            <tr><td colspan="9" class="empty-queue">No participation history loaded yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
 
     <section id="page-queues" class="hide" aria-labelledby="queue-title">
       <div class="page-heading">

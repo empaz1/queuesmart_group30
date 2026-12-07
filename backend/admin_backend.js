@@ -135,5 +135,3 @@ router.post('/queues/:serviceId/entries/:entryId/finish-service', verifyAdmin, (
 });
 
 module.exports = router;
-
-        
