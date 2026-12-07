@@ -84,6 +84,18 @@ BEGIN
       AND NOT EXISTS (SELECT 1 FROM QueueEntry WHERE QueueEntry.queue_id = Queue.queue_id);
 END;
 
+CREATE VIEW IF NOT EXISTS ServiceHistoryDeletion AS
+SELECT service_id FROM Service;
+
+-- Treat an explicitly confirmed deletion as one atomic SQLite statement.
+CREATE TRIGGER IF NOT EXISTS delete_service_with_history
+INSTEAD OF DELETE ON ServiceHistoryDeletion
+BEGIN
+    DELETE FROM QueueEntry
+    WHERE queue_id IN (SELECT queue_id FROM Queue WHERE service_id = OLD.service_id);
+    DELETE FROM Service WHERE service_id = OLD.service_id;
+END;
+
 -- Upgrade services created before automatic queue provisioning.
 INSERT INTO Queue (service_id)
 SELECT service_id FROM Service

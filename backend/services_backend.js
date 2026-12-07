@@ -136,13 +136,24 @@ router.delete("/:id", function(req, res){
         return res.status(400).json({error: "Invalid service ID"});
     }
 
+    if (req.query.eraseHistory === "true") {
+        return db.get(
+            "DELETE FROM ServiceHistoryDeletion WHERE service_id = ? RETURNING service_id",
+            [s_id], (err, service) => {
+                if (err) return res.status(500).json({error: "Unable to delete service and its queue history"});
+                if (!service) return res.status(404).json({error: "Service not found"});
+                res.json({message: "Service and queue history deleted"});
+            }
+        );
+    }
+
     const sql = 
     `DELETE FROM Service WHERE service_id = ?`;
     
     db.run(sql, [s_id], function(err){
         if (err){
             if(err.code === 'SQLITE_CONSTRAINT'){
-                return res.status(400).json({error: "Cannot delete service with queues"});
+                return res.status(400).json({error: "Cannot delete a service with queue history."});
             }
             return res.status(500).json({error: "Unable to delete service"});
         }

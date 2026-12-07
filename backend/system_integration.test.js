@@ -110,7 +110,9 @@ test('registered users join a new service, advance when served, and appear in th
     expect(body.userHistory).toContainEqual(expect.objectContaining({
         userId: second, participationStatus: 'canceled', servedTime: null
     }));
-    await adminApi.delete(`/api/services/${serviceId}`).expect(400);
+    await adminApi.delete(`/api/services/${serviceId}`).expect(400, {
+        error: "Cannot delete a service with queue history."
+    });
 
     const persisted = new Database(dbPath, { readonly: true, fileMustExist: true });
     try {
@@ -127,6 +129,19 @@ test('registered users join a new service, advance when served, and appear in th
     } finally {
         persisted.close();
     }
+
+    const deletePath = `/api/services/${serviceId}?eraseHistory=true`;
+    await api.delete(deletePath).expect(401);
+    await customerApis.get(first).delete(deletePath).expect(403);
+    await adminApi.delete(deletePath).expect(200);
+    await adminApi.delete(deletePath).expect(404);
+    await report(adminApi).expect(200).expect(({ body }) => {
+        expect(body.summary.totalEntries).toBe(0);
+        expect(body.serviceActivity).toEqual([]);
+        expect(body.userHistory).toEqual([]);
+    });
+    await customerApis.get(first).get(`/api/history/${first}`).expect(200, []);
+    await customerApis.get(second).get(`/api/history/${second}`).expect(200, []);
 });
 
 test('deleting an unused service removes its automatically provisioned queue', async () => {

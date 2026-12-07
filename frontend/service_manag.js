@@ -107,14 +107,17 @@ function cardEventListeners(card, name, description, duration, priority){
     });
 
     deleteButton.addEventListener("click", async function(){
+        if (!window.confirm("Are you sure? Deleting the service will also erase its report.")) return;
         const id = card.dataset.id;
         try{
-            const response = await fetch(`/api/services/${id}`, {
+            const response = await fetch(`/api/services/${id}?eraseHistory=true`, {
                 method: "DELETE"
             });
 
             if(!response.ok){
-                throw new Error("Failed to delete");
+                const result = await response.json().catch(() => ({}));
+                alert(result.error || `Unable to delete service (HTTP ${response.status}).`);
+                return;
             }
             await fetchServices();
         }

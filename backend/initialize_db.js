@@ -14,6 +14,7 @@ async function upgradeQueueEntry(exec, all) {
     const optionalColumn = name => columns.includes(name) ? name : 'NULL';
     await exec(`
         DROP TRIGGER IF EXISTS delete_unused_service_queues;
+        DROP TRIGGER IF EXISTS delete_service_with_history;
         DROP TRIGGER IF EXISTS notify_queue_join;
         DROP TRIGGER IF EXISTS notify_queue_outcome;
         ALTER TABLE QueueEntry RENAME TO QueueEntry_previous;
